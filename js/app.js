@@ -1,0 +1,961 @@
+/* DEVIS PRO — application (vanilla, sans dépendance) */
+(function () {
+  'use strict';
+  var C = window.DPCalc, D = window.DPData, I = window.DPI18N;
+  var KEY = 'devispro.v1';
+  var $ = function (id) { return document.getElementById(id); };
+  var app = $('app'), view = $('view'), topbar = $('topbar'), tabbar = $('tabbar');
+
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function uid(p) { return p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  /* ---------- état ---------- */
+  var S = load();
+  function blank() { return { v: 1, account: null, company: null, customers: [], quotes: [], settings: { lang: 'fr' } }; }
+  function load() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(KEY));
+      if (raw && raw.v === 1) return raw;
+    } catch (e) {}
+    return blank();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); }
+    catch (e) { toast('Stockage plein. Exportez une sauvegarde.'); }
+  }
+  function lang() { return S.settings.lang || 'fr'; }
+  function t(k, vars) {
+    var d = I[lang()] || I.fr;
+    var s = d[k] || I.fr[k] || k;
+    if (vars) Object.keys(vars).forEach(function (v) { s = s.replace('{' + v + '}', vars[v]); });
+    return s;
+  }
+  function money(n) { return '<bdi dir="ltr">' + C.money(n, lang(), (S.company && S.company.currency) || 'MAD') + '</bdi>'; }
+  function num(n, dec) { return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec === undefined ? 2 : dec }).format(Number(n) || 0); }
+
+  function toast(msg) {
+    var el = $('toast'); el.textContent = msg; el.classList.add('on');
+    clearTimeout(toast._t); toast._t = setTimeout(function () { el.classList.remove('on'); }, 2200);
+  }
+
+  /* ---------- hachage local du mot de passe (SHA-256 + sel) ---------- */
+  function hashPass(pass, salt) {
+    if (!window.crypto || !window.crypto.subtle) {
+      return Promise.resolve('plain:' + btoa(unescape(encodeURIComponent(salt + pass))));
+    }
+    var buf = new TextEncoder().encode(salt + '|' + pass);
+    return crypto.subtle.digest('SHA-256', buf).then(function (h) {
+      return 'sha256:' + Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    });
+  }
+  function salt() { return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); }
+
+  /* ---------- dates ---------- */
+  function iso(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function addDays(s, n) { var p = String(s || iso()).split('-').map(Number); var d = new Date(p[0], (p[1] || 1) - 1, p[2] || 1); d.setDate(d.getDate() + n); return iso(d); }
+  function dLabel(s) { if (!s) return '—'; var p = String(s).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : s; }
+
+  /* ---------- accès données ---------- */
+  function customer(id) { return S.customers.filter(function (c) { return c.id === id; })[0] || null; }
+  function quote(id) { return S.quotes.filter(function (q) { return q.id === id; })[0] || null; }
+  function nextNumber() {
+    var y = String(new Date().getFullYear()).slice(2), m = String(new Date().getMonth() + 1).padStart(2, '0');
+    var pre = 'DEV-' + y + m + '-', n = 0;
+    S.quotes.forEach(function (q) { if (q.number && q.number.indexOf(pre) === 0) n = Math.max(n, Number(q.number.split('-')[2]) || 0); });
+    return pre + String(n + 1).padStart(3, '0');
+  }
+
+  /* ---------- icônes ---------- */
+  function ic(name, size) {
+    var s = size || 20;
+    var p = {
+      home: '<path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+      users: '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M17 5.2a3 3 0 0 1 0 5.6M18 14.4c2.1.7 3.5 2.4 3.5 5.6"/>',
+      doc: '<path d="M6 2.8h7.5L19 8.3V21a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3.8a1 1 0 0 1 1-1z"/><path d="M13.2 3v5.3H18.7"/><path d="M8.6 13h6.8M8.6 17h4.6"/>',
+      gear: '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 14H3.5a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 5.2 7.4l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.6V3.5a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.1a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      back: '<path d="M15 5l-7 7 7 7"/>',
+      chev: '<path d="M9 5l7 7-7 7"/>',
+      trash: '<path d="M4 7h16M9 7V4.6h6V7M6.5 7l.9 13.4h9.2L17.5 7"/>',
+      copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 5.5H5.5a1 1 0 0 0-1 1v10"/>',
+      up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+      down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+      print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="7.5" rx="1.6"/><path d="M7 16.5h10v4H7z"/>',
+      share: '<path d="M12 16V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 14v5.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V14"/>',
+      check: '<path d="M4.5 12.5 9.5 17.5 19.5 6.5"/>',
+      x: '<path d="M6 6l12 12M18 6 6 18"/>',
+      calc: '<rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8 7.5h8M8 12h2M12 12h2M16 12h.01M8 16h2M12 16h2M16 16h.01"/>',
+      logout: '<path d="M15 4.5H19a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-4"/><path d="M11 8 7 12l4 4M7 12h9"/>'
+    }[name] || '';
+    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+  }
+
+  /* ---------- topbar / tabbar ---------- */
+  function setTop(opts) {
+    opts = opts || {};
+    var back = opts.back ? '<button class="iconbtn ghost" data-act="back">' + ic('back', 21) + '</button>' : '';
+    var right = opts.right || '';
+    topbar.innerHTML = back + '<div class="ttl">' + esc(opts.title || '') + (opts.sub ? '<span class="sub">' + esc(opts.sub) + '</span>' : '') + '</div>' + right;
+  }
+  function setTabs(active) {
+    if (!S.account) { tabbar.hidden = true; return; }
+    tabbar.hidden = false;
+    var items = [['home', t('nav.home'), 'home'], ['clients', t('nav.clients'), 'users'], ['quotes', t('nav.quotes'), 'doc'], ['settings', t('nav.settings'), 'gear']];
+    tabbar.innerHTML = items.map(function (it) {
+      return '<button data-go="#/' + it[0] + '" class="' + (active === it[0] ? 'on' : '') + '">' + ic(it[2], 21) + '<span>' + esc(it[1]) + '</span></button>';
+    }).join('');
+  }
+
+  /* ---------- feuille (modal) ---------- */
+  function sheet(html) {
+    $('sheetCard').innerHTML = html;
+    $('sheet').hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+  function closeSheet() { $('sheet').hidden = true; document.body.style.overflow = ''; }
+  $('sheet').addEventListener('click', function (e) { if (e.target.id === 'sheet') closeSheet(); });
+
+  /* ---------- navigation ---------- */
+  function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+  window.addEventListener('hashchange', route);
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-go]');
+    if (b) { e.preventDefault(); go(b.getAttribute('data-go')); return; }
+    var a = e.target.closest('[data-act]');
+    if (a) { var fn = ACT[a.getAttribute('data-act')]; if (fn) { e.preventDefault(); fn(a, e); } }
+  });
+
+  var ACT = {};
+  ACT.back = function () { history.length > 1 ? history.back() : go('#/home'); };
+  ACT.closeSheet = closeSheet;
+
+  /* ================= AUTH ================= */
+  var authTab = 'register';
+  function viewAuth() {
+    setTabs(null); tabbar.hidden = true;
+    setTop({ title: '' });
+    var L = lang();
+    view.innerHTML =
+      '<div class="authwrap">' +
+        '<div class="brand"><div class="mk">' + ic('doc', 22) + '</div>' +
+          '<div><div style="font-weight:750;letter-spacing:-.3px">' + esc(t('app.name')) + '</div>' +
+          '<div class="tiny muted">' + esc(t('app.tagline')) + '</div></div></div>' +
+        '<div class="langpick">' + ['fr', 'ar', 'en'].map(function (l) {
+          return '<button data-act="setLang" data-lang="' + l + '" class="' + (L === l ? 'on' : '') + '">' + (l === 'fr' ? 'Français' : l === 'ar' ? 'العربية' : 'English') + '</button>';
+        }).join('') + '</div>' +
+        '<h1>' + esc(authTab === 'register' ? t('auth.title') : t('auth.loginTitle')) + '</h1>' +
+        '<div class="lead">' + esc(t('auth.lead')) + '</div>' +
+        (authTab === 'register' ? '<label class="field"><span>' + esc(t('auth.name')) + '</span><input class="inp" id="aName" autocomplete="name" value="' + esc((S.account && S.account.name) || '') + '"></label>' : '') +
+        '<label class="field"><span>' + esc(t('auth.email')) + '</span><input class="inp" id="aEmail" type="email" inputmode="email" autocomplete="email" value="' + esc((S.account && S.account.email) || '') + '"></label>' +
+        '<label class="field"><span>' + esc(t('auth.password')) + '</span><input class="inp" id="aPass" type="password" autocomplete="' + (authTab === 'register' ? 'new-password' : 'current-password') + '"></label>' +
+        '<div class="note">' + esc(t('auth.localNote')) + '</div>' +
+        '<button class="btn full" data-act="doAuth">' + esc(authTab === 'register' ? t('auth.create') : t('auth.login')) + '</button>' +
+        '<button class="btn full ghost" style="margin-top:8px" data-act="demo">' + esc(t('auth.demo')) + '</button>' +
+        '<div class="tiny muted" style="text-align:center;margin-top:6px">' + esc(t('auth.demoHint')) + '</div>' +
+        '<div style="text-align:center;margin-top:14px"><button class="small" style="color:var(--blue);font-weight:600" data-act="switchAuth">' +
+          esc(authTab === 'register' ? t('auth.haveAccount') : t('auth.noAccount')) + '</button></div>' +
+      '</div>';
+  }
+  ACT.setLang = function (b) { S.settings.lang = b.getAttribute('data-lang'); save(); applyLang(); route(); };
+  ACT.switchAuth = function () { authTab = authTab === 'register' ? 'login' : 'register'; route(); };
+  ACT.demo = function () {
+    var s = salt();
+    hashPass('exemple', s).then(function (h) {
+      S.account = { email: 'exemple@devispro.app', name: 'Yacine Zarrikh', salt: s, hash: h, demo: true, createdAt: new Date().toISOString() };
+      S.locked = false;
+      S.customers = []; S.quotes = [];
+      seedSamples(true);
+      save(); toast(t('toast.sample')); go('#/home');
+    });
+  };
+  ACT.doAuth = function () {
+    var email = ($('aEmail').value || '').trim().toLowerCase();
+    var pass = $('aPass').value || '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast(t('auth.errEmail'));
+    if (pass.length < 4) return toast(t('auth.errPass'));
+    if (authTab === 'register') {
+      var name = ($('aName').value || '').trim();
+      if (!name) return toast(t('auth.errName'));
+      var s = salt();
+      hashPass(pass, s).then(function (h) {
+        S.account = { email: email, name: name, salt: s, hash: h, createdAt: new Date().toISOString() };
+        S.locked = false;
+        save(); go(S.company ? '#/home' : '#/company');
+      });
+    } else {
+      if (!S.account) return toast(t('auth.wrong'));
+      if (S.account.email !== email) return toast(t('auth.wrong'));
+      hashPass(pass, S.account.salt).then(function (h) {
+        if (h !== S.account.hash) return toast(t('auth.wrong'));
+        S.locked = false; save();
+        go(S.company ? '#/home' : '#/company');
+      });
+    }
+  };
+
+  /* ================= ENTREPRISE ================= */
+  function viewCompany() {
+    setTabs('settings');
+    setTop({ title: t('company.title'), sub: S.account ? S.account.email : '' });
+    var c = S.company || { currency: 'MAD', vat: 0, depositPct: 30, validityDays: 30, terms: { fr: '', ar: '', en: '' } };
+    function f(k, label, ph, type, extra) {
+      return '<label class="field"><span>' + esc(label) + '</span><input class="inp" data-c="' + k + '" type="' + (type || 'text') + '" ' + (extra || '') + ' value="' + esc(c[k] == null ? '' : c[k]) + '" placeholder="' + esc(ph || '') + '"></label>';
+    }
+    function up(k, label) {
+      var v = c[k];
+      return '<div class="field"><span>' + esc(label) + '</span><div class="upload">' +
+        (v ? '<img src="' + v + '" alt="">' : '<div class="ph">' + esc(label.slice(0, 8)) + '</div>') +
+        '<div class="grow"><button class="btn sm ghost" data-act="pickImg" data-k="' + k + '">' + esc(t('company.upload')) + '</button></div>' +
+        (v ? '<button class="btn sm danger" data-act="clearImg" data-k="' + k + '">' + esc(t('company.remove')) + '</button>' : '') +
+        '</div></div>';
+    }
+    view.innerHTML =
+      '<div class="card"><div class="small muted" style="margin-bottom:6px">' + esc(t('company.lead')) + '</div>' +
+        '<div class="tiny" style="color:#1f7a53;margin-bottom:10px">' + esc(t('company.onlyName')) + '</div>' +
+        '<div class="grid2"><div>' + f('name', t('company.name'), 'Atlas Rénovation') + '</div><div>' + f('legal', t('company.legal'), 'SARL …') + '</div></div>' +
+        '<div class="grid2"><div>' + f('phone', t('company.phone'), '06 …', 'tel', 'inputmode="tel"') + '</div><div>' + f('email', t('company.email'), '', 'email', 'inputmode="email"') + '</div></div>' +
+        f('address', t('company.address'), '') +
+        '<div class="grid2"><div>' + f('city', t('company.city'), 'Casablanca') + '</div><div>' + f('bank', t('company.bank'), 'RIB …') + '</div></div>' +
+        '<div class="grid3">' + f('ice', t('company.ice')) + f('if', t('company.if')) + f('rc', t('company.rc')) + '</div>' +
+        '<div class="grid3">' + f('patente', t('company.patente')) + f('cnss', t('company.cnss')) +
+          '<label class="field"><span>' + esc(t('company.currency')) + '</span><select class="inp" data-c="currency">' +
+          D.currencies.map(function (x) { return '<option value="' + x + '"' + (c.currency === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label></div>' +
+      '</div>' +
+      '<div class="card"><div class="row between" style="margin-bottom:10px"><b class="small">' + esc(t('settings.defaults')) + '</b></div>' +
+        '<div class="grid3">' + f('vat', t('company.vatDefault'), '0', 'number', 'inputmode="decimal" step="0.1"') +
+          f('depositPct', t('company.depositDefault'), '30', 'number', 'inputmode="decimal" step="1"') +
+          f('validityDays', t('company.validityDays'), '30', 'number', 'inputmode="numeric" step="1"') + '</div>' +
+        '<div class="note">' + esc(t('company.taxNote')) + '</div>' +
+      '</div>' +
+      '<div class="card">' + up('logo', t('company.logo')) + up('signature', t('company.signature')) + up('stamp', t('company.stamp')) + '</div>' +
+      '<div class="card"><label class="field"><span>' + esc(t('company.terms')) + ' — ' + esc(t('quotes.docLang')) + '</span>' +
+        '<select class="inp" id="termsLang" data-act="termsLang">' + D.langs.map(function (l) { return '<option value="' + l + '"' + (lang() === l ? ' selected' : '') + '>' + l.toUpperCase() + '</option>'; }).join('') + '</select></label>' +
+        '<textarea class="inp" id="termsTxt" data-terms="1" rows="5">' + esc((c.terms && c.terms[lang()]) || '') + '</textarea></div>' +
+      '<button class="btn full" data-act="saveCompany">' + esc(t('company.finish')) + '</button>' +
+      '<input type="file" id="imgFile" accept="image/*" hidden>';
+    view.querySelectorAll('[data-c]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var k = inp.getAttribute('data-c');
+        S.company = S.company || { terms: {} };
+        S.company[k] = (inp.type === 'number') ? (inp.value === '' ? '' : Number(inp.value)) : inp.value;
+        save();
+      });
+    });
+    var tt = view.querySelector('[data-terms]');
+    if (tt) tt.addEventListener('input', function () {
+      S.company = S.company || {}; S.company.terms = S.company.terms || {};
+      S.company.terms[lang()] = tt.value; save();
+    });
+  }
+  ACT.termsLang = function (sel) { S.settings.lang = sel.value; save(); applyLang(); viewCompany(); };
+  ACT.pickImg = function (b) {
+    var k = b.getAttribute('data-k'), input = $('imgFile');
+    input.onchange = function () {
+      var file = input.files && input.files[0]; if (!file) return;
+      shrink(file, 900, function (dataUrl) {
+        S.company = S.company || {}; S.company[k] = dataUrl; save(); viewCompany(); toast(t('toast.saved'));
+      });
+      input.value = '';
+    };
+    input.click();
+  };
+  ACT.clearImg = function (b) { S.company[b.getAttribute('data-k')] = ''; save(); viewCompany(); };
+  ACT.saveCompany = function () {
+    S.company = S.company || {};
+    if (!String(S.company.name || '').trim()) return toast(t('company.errName'));
+    S.company.terms = S.company.terms || {};
+    if (S.company.vat === '' || S.company.vat == null) S.company.vat = 0;
+    if (S.company.depositPct === '' || S.company.depositPct == null) S.company.depositPct = 0;
+    if (!Number(S.company.validityDays)) S.company.validityDays = 30;
+    if (!S.company.currency) S.company.currency = 'MAD';
+    D.langs.forEach(function (l) { if (!S.company.terms[l]) S.company.terms[l] = D.sampleCompany.terms[l]; });
+    save();
+    if (!S.customers.length) seedSamples(false);
+    go('#/home');
+  };
+
+  /* image -> dataURL compressé */
+  function shrink(file, max, cb) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var s = Math.min(1, max / Math.max(img.width, img.height));
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        cb(cv.toDataURL('image/png'));
+      };
+      img.onerror = function () { cb(fr.result); };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+
+  /* ================= EXEMPLES ================= */
+  function seedSamples(force) {
+    if (!S.company || force) S.company = JSON.parse(JSON.stringify(D.sampleCompany));
+    if (force || !S.customers.length) S.customers = JSON.parse(JSON.stringify(D.sampleCustomers));
+    if (force || !S.quotes.length) S.quotes = JSON.parse(JSON.stringify(D.sampleQuotes));
+    save();
+  }
+
+  function quoteTotal(q) { return C.quoteTotals(q); }
+  function statusBadge(st) {
+    var cls = { draft: '', sent: 'blue', accepted: 'green', rejected: 'red', expired: 'amber' }[st] || '';
+    return '<span class="badge ' + cls + '">' + esc(t('status.' + st)) + '</span>';
+  }
+
+  /* ================= ACCUEIL ================= */
+  function viewHome() {
+    setTabs('home');
+    setTop({ title: S.company ? S.company.name : t('app.name'), sub: t('app.tagline') });
+    var qs = S.quotes.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
+    var sum = { total: 0, accepted: 0, pending: 0, profit: 0, count: qs.length };
+    qs.forEach(function (q) {
+      var x = quoteTotal(q);
+      sum.total += x.totalInclTax;
+      if (q.status === 'accepted') sum.accepted += x.totalInclTax;
+      if (q.status === 'sent' || q.status === 'draft') sum.pending += x.totalInclTax;
+      if (q.status === 'accepted') sum.profit += x.profit;
+    });
+    var recent = qs.slice(0, 4);
+    view.innerHTML =
+      '<div class="hero"><div class="cap">' + esc(t('totals.ttc')) + ' — ' + esc(t('nav.quotes')) + '</div>' +
+        '<div class="big">' + money(sum.total) + '</div>' +
+        '<div class="stats">' +
+          '<div><b>' + sum.count + '</b>' + esc(t('nav.quotes')) + '</div>' +
+          '<div><b>' + money(Math.round(sum.accepted)) + '</b>' + esc(t('status.accepted')) + '</div>' +
+          '<div><b>' + money(Math.round(sum.profit)) + '</b>' + esc(t('totals.profit')) + '</div>' +
+        '</div></div>' +
+      '<div class="kpis">' +
+        '<div class="kpi"><div class="lbl">' + esc(t('status.draft') + ' + ' + t('status.sent')) + '</div><div class="val">' + money(sum.pending) + '</div></div>' +
+        '<div class="kpi"><div class="lbl">' + esc(t('clients.title')) + '</div><div class="val">' + S.customers.length + '</div></div>' +
+      '</div>' +
+      '<div class="btnrow" style="margin-bottom:14px">' +
+        '<button class="btn grow" data-act="newQuote">' + ic('plus', 18) + ' ' + esc(t('quotes.new')) + '</button>' +
+        '<button class="btn ghost" data-act="newClient" style="white-space:nowrap">' + ic('users', 18) + ' ' + esc(t('nav.clients')) + '</button>' +
+      '</div>' +
+      (recent.length ? '<div class="row between" style="margin:0 2px 8px"><b class="small">' + esc(t('nav.quotes')) + '</b>' +
+        '<button class="small" style="color:var(--blue);font-weight:600" data-go="#/quotes">' + esc(t('common.all')) + ' →</button></div>' +
+        recent.map(quoteRow).join('') : '<div class="empty"><div class="ico">' + ic('doc', 24) + '</div><b>' + esc(t('quotes.empty')) + '</b><div class="small" style="margin-top:6px">' + esc(t('quotes.emptyHint')) + '</div></div>');
+  }
+
+  function quoteRow(q) {
+    var x = quoteTotal(q), c = customer(q.customerId);
+    return '<div class="item" data-go="#/quote/' + q.id + '">' +
+      '<div class="av">' + esc((c ? (c.name || '?') : '?').slice(0, 1).toUpperCase()) + '</div>' +
+      '<div class="grow"><div class="t" dir="auto">' + esc(q.projectTitle || q.number) + '</div>' +
+      '<div class="s" dir="auto">' + esc(q.number) + ' · ' + esc(c ? (c.company || c.name) : '—') + ' · ' + dLabel(q.date) + '</div></div>' +
+      '<div style="text-align:end"><div class="amt">' + money(x.totalInclTax) + '</div><div style="margin-top:3px">' + statusBadge(q.status) + '</div></div></div>';
+  }
+
+  /* ================= CLIENTS ================= */
+  var clientQuery = '';
+  function viewClients() {
+    setTabs('clients');
+    setTop({ title: t('clients.title'), right: '<button class="iconbtn" data-act="newClient">' + ic('plus', 20) + '</button>' });
+    var list = S.customers.slice().sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+    if (clientQuery) {
+      var ql = clientQuery.toLowerCase();
+      list = list.filter(function (c) { return ((c.name || '') + ' ' + (c.company || '') + ' ' + (c.phone || '') + ' ' + (c.city || '')).toLowerCase().indexOf(ql) >= 0; });
+    }
+    view.innerHTML =
+      '<input class="inp" id="cq" placeholder="' + esc(t('common.search')) + '…" value="' + esc(clientQuery) + '" style="margin-bottom:12px">' +
+      '<div class="small muted" style="margin:0 2px 8px">' + esc(t('clients.count', { n: S.customers.length })) + '</div>' +
+      (list.length ? list.map(function (c) {
+        var n = S.quotes.filter(function (q) { return q.customerId === c.id; }).length;
+        return '<div class="item" data-act="editClient" data-id="' + c.id + '">' +
+          '<div class="av">' + esc((c.name || '?').slice(0, 1).toUpperCase()) + '</div>' +
+          '<div class="grow"><div class="t" dir="auto">' + esc(c.company || c.name) + '</div>' +
+          '<div class="s" dir="auto">' + esc(c.company ? c.name + ' · ' : '') + esc(c.phone || '') + (c.city ? ' · ' + esc(c.city) : '') + '</div></div>' +
+          '<div class="amt muted" style="font-size:12.5px">' + n + ' ' + esc(t('nav.quotes')).toLowerCase() + '</div></div>';
+      }).join('') :
+        '<div class="empty"><div class="ico">' + ic('users', 24) + '</div><b>' + esc(t('clients.empty')) + '</b><div class="small" style="margin-top:6px">' + esc(t('clients.emptyHint')) + '</div>' +
+        '<button class="btn" style="margin-top:16px" data-act="newClient">' + esc(t('clients.new')) + '</button></div>');
+    var inp = $('cq');
+    if (inp) inp.addEventListener('input', function () { clientQuery = inp.value; viewClients(); $('cq').focus(); $('cq').setSelectionRange(clientQuery.length, clientQuery.length); });
+  }
+  ACT.newClient = function () { clientSheet(null); };
+  ACT.editClient = function (b) { clientSheet(b.getAttribute('data-id')); };
+
+  function clientSheet(id) {
+    var c = id ? customer(id) : { id: '', name: '', company: '', phone: '', email: '', billing: '', city: '', projectAddr: '', ice: '', notes: '' };
+    function f(k, label, ph, type, wide) {
+      return '<label class="field"><span>' + esc(label) + '</span><input class="inp" data-cf="' + k + '" type="' + (type || 'text') + '" value="' + esc(c[k] || '') + '" placeholder="' + esc(ph || '') + '"' + (wide ? ' style="min-height:64px"' : '') + '></label>';
+    }
+    sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(id ? t('clients.edit') : t('clients.new')) + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      f('name', t('clients.name'), 'Salma Bennani') +
+      f('company', t('clients.company') + ' (' + t('common.optional') + ')', 'Café Le Riad') +
+      '<div class="grid2">' + f('phone', t('clients.phone'), '06 …', 'tel') + f('city', t('clients.city'), 'Casablanca') + '</div>' +
+      f('email', t('clients.email'), '', 'email') +
+      f('billing', t('clients.billing'), '') +
+      f('projectAddr', t('clients.projectAddr') + ' (' + t('common.optional') + ')', '') +
+      '<div class="grid2">' + f('ice', t('clients.ice')) + '' + '</div>' +
+      f('notes', t('clients.notes'), '') +
+      '<button class="btn full" data-act="saveClient" data-id="' + esc(id || '') + '">' + esc(t('common.save')) + '</button>' +
+      (id ? '<button class="btn full ghost" style="margin-top:8px" data-act="newQuoteFor" data-id="' + id + '">' + ic('doc', 18) + ' ' + esc(t('quotes.new')) + '</button>' : '') +
+      (id ? '<button class="btn full danger" style="margin-top:8px" data-act="delClient" data-id="' + id + '">' + esc(t('common.delete')) + '</button>' : ''));
+  }
+  ACT.saveClient = function (b) {
+    var id = b.getAttribute('data-id');
+    var data = {};
+    document.querySelectorAll('[data-cf]').forEach(function (i) { data[i.getAttribute('data-cf')] = i.value.trim(); });
+    if (!data.name) return toast(t('clients.errName'));
+    if (id) { var c = customer(id); Object.keys(data).forEach(function (k) { c[k] = data[k]; }); }
+    else {
+      data.id = uid('c'); data.createdAt = new Date().toISOString(); S.customers.push(data);
+      var cq = currentQuote();
+      if (cq && !cq.customerId) cq.customerId = data.id;
+    }
+    save(); closeSheet(); toast(t('toast.saved'));
+    route();
+  };
+  ACT.delClient = function (b) {
+    var id = b.getAttribute('data-id');
+    var used = S.quotes.filter(function (q) { return q.customerId === id; }).length;
+    if (used && !confirm(t('common.confirmDelete'))) return;
+    if (!confirm(t('common.confirmDelete'))) return;
+    S.customers = S.customers.filter(function (c) { return c.id !== id; });
+    save(); closeSheet(); toast(t('toast.deleted')); route();
+  };
+  /* ================= LISTE DES DEVIS ================= */
+  var qFilter = 'all';
+  function viewQuotes() {
+    setTabs('quotes');
+    setTop({ title: t('quotes.title'), right: '<button class="iconbtn" data-act="newQuote">' + ic('plus', 20) + '</button>' });
+    var all = S.quotes.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
+    var counts = { all: all.length };
+    ['draft', 'sent', 'accepted', 'rejected'].forEach(function (s) { counts[s] = all.filter(function (q) { return q.status === s; }).length; });
+    var list = qFilter === 'all' ? all : all.filter(function (q) { return q.status === qFilter; });
+    view.innerHTML =
+      '<div class="btnrow" style="margin-bottom:12px;flex-wrap:nowrap;overflow:auto;-webkit-overflow-scrolling:touch">' +
+      ['all', 'draft', 'sent', 'accepted', 'rejected'].map(function (s) {
+        return '<button class="btn sm ' + (qFilter === s ? '' : 'ghost') + '" data-act="qFilter" data-s="' + s + '" style="flex:none">' +
+          esc(s === 'all' ? t('common.all') : t('status.' + s)) + ' <span class="tiny" style="opacity:.7">' + counts[s] + '</span></button>';
+      }).join('') + '</div>' +
+      (list.length ? list.map(quoteRow).join('') :
+        '<div class="empty"><div class="ico">' + ic('doc', 24) + '</div><b>' + esc(t('quotes.empty')) + '</b><div class="small" style="margin-top:6px">' + esc(t('quotes.emptyHint')) + '</div>' +
+        '<button class="btn" style="margin-top:16px" data-act="newQuote">' + esc(t('quotes.new')) + '</button></div>');
+  }
+  ACT.qFilter = function (b) { qFilter = b.getAttribute('data-s'); viewQuotes(); };
+
+  /* ================= CONSTRUCTEUR DE DEVIS ================= */
+  function newQuote(customerId) {
+    var co = S.company || {};
+    var q = {
+      id: uid('q'), number: nextNumber(), date: iso(), validUntil: addDays(iso(), Number(co.validityDays) || 30),
+      status: 'draft', customerId: customerId || (S.customers[0] ? S.customers[0].id : ''),
+      lang: lang(), template: 'modern', projectRef: '', projectTitle: '', customerRef: '',
+      marginPct: 30, transport: 0, otherExpenses: 0, overheadPct: 8,
+      discountType: 'amount', discountValue: 0, vatPct: Number(co.vat) || 0,
+      depositPct: Number(co.depositPct) || 0, notes: '', terms: '',
+      sections: [{ id: uid('s'), title: t('quotes.section') + ' 1', items: [emptyLine()] }]
+    };
+    S.quotes.unshift(q); save();
+    go('#/quote/' + q.id);
+  }
+  function emptyLine() {
+    return { id: uid('l'), desc: '', cat: 'other', unit: 'u', qty: 1, matUnit: 0, labUnit: 0, equipUnit: 0, extraUnit: 0, marginPct: '', sellUnit: '' };
+  }
+  ACT.newQuote = function () {
+    if (!S.customers.length) { toast(t('clients.emptyHint')); return clientSheet(null); }
+    newQuote();
+  };
+  ACT.newQuoteFor = function (b) { closeSheet(); newQuote(b.getAttribute('data-id')); };
+
+  function findLine(q, id) {
+    var out = null;
+    q.sections.forEach(function (s) { s.items.forEach(function (it) { if (it.id === id) out = { s: s, it: it }; }); });
+    return out;
+  }
+
+  function unitOptions(sel) {
+    return D.units.map(function (u) { return '<option value="' + u + '"' + (sel === u ? ' selected' : '') + '>' + esc(t('unit.' + u)) + '</option>'; }).join('');
+  }
+  function catOptions(sel) {
+    return D.cats.map(function (c) { return '<option value="' + c + '"' + (sel === c ? ' selected' : '') + '>' + esc(t('cat.' + c)) + '</option>'; }).join('');
+  }
+
+  function lineHTML(line, n, secId, count, quoteMargin) {
+    var lt = C.lineTotals(line, quoteMargin);
+    return '<div class="line" data-line="' + line.id + '">' +
+      '<div class="lhead"><span class="ln">' + n + '</span>' +
+        '<input class="inp grow" data-l="' + line.id + '" data-f="desc" value="' + esc(line.desc) + '" placeholder="' + esc(t('quotes.desc')) + '" style="min-height:42px;padding:8px 10px">' +
+        '<button class="iconbtn ghost" data-act="lineMenu" data-id="' + line.id + '" data-sec="' + secId + '">' + ic('chev', 18) + '</button></div>' +
+      '<div class="grid3" style="margin-bottom:8px">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.qty')) + '</span><input class="inp" inputmode="decimal" data-l="' + line.id + '" data-f="qty" value="' + esc(line.qty) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.unit')) + '</span><select class="inp" data-l="' + line.id + '" data-f="unit">' + unitOptions(line.unit) + '</select></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.margin')) + '</span><input class="inp" inputmode="decimal" data-l="' + line.id + '" data-f="marginPct" value="' + esc(line.marginPct) + '" placeholder="30"></label>' +
+      '</div>' +
+      '<div class="grid2" style="margin-bottom:8px">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.matUnit')) + '</span><input class="inp" inputmode="decimal" data-l="' + line.id + '" data-f="matUnit" value="' + esc(line.matUnit) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.labUnit')) + '</span><input class="inp" inputmode="decimal" data-l="' + line.id + '" data-f="labUnit" value="' + esc(line.labUnit) + '"></label>' +
+      '</div>' +
+      '<div class="grid3" style="margin-bottom:4px">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.equipUnit')) + '</span><input class="inp" inputmode="decimal" data-l="' + line.id + '" data-f="equipUnit" value="' + esc(line.equipUnit) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.extraUnit')) + '</span><input class="inp" inputmode="decimal" data-l="' + line.id + '" data-f="extraUnit" value="' + esc(line.extraUnit) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.sellUnit')) + '</span><input class="inp" inputmode="decimal" data-l="' + line.id + '" data-f="sellUnit" value="' + esc(line.sellUnit) + '" placeholder="' + esc(C.money(lt.sellUnit, lang(), (S.company && S.company.currency) || 'MAD')) + '"></label>' +
+      '</div>' +
+      '<div class="lsum"><span>' + esc(t('quotes.unitCost')) + ' <b data-out="cost">' + money(lt.unitCost) + '</b></span>' +
+        '<span>' + esc(t('quotes.lineTotal')) + ' <b data-out="total">' + money(lt.total) + '</b></span>' +
+        '<span class="p">' + esc(t('totals.profit')) + ' <b data-out="profit">' + money(lt.profit) + '</b></span></div>' +
+      '</div>';
+  }
+
+  function totalsHTML(q) {
+    var x = quoteTotal(q);
+    function tr(label, val, cls) { return '<div class="tr ' + (cls || '') + '"><span>' + esc(label) + '</span><span>' + val + '</span></div>'; }
+    var h = '<div class="totals" id="totalsCard"><div class="sechead" style="margin:0 0 6px"><span class="st">' + esc(t('quotes.calc')) + '</span></div>';
+    h += tr(t('totals.material'), money(x.material), 'mut');
+    h += tr(t('totals.labour'), money(x.labour), 'mut');
+    if (x.equipment) h += tr(t('totals.equipment'), money(x.equipment), 'mut');
+    if (x.additional) h += tr(t('totals.additional'), money(x.additional), 'mut');
+    if (x.transport) h += tr(t('totals.transport'), money(x.transport), 'mut');
+    if (x.other) h += tr(t('totals.other'), money(x.other), 'mut');
+    h += tr(t('totals.direct'), money(x.directCost));
+    h += tr(t('totals.overhead') + ' (' + num(x.overheadPct) + '%)', money(x.overhead));
+    h += tr(t('totals.cost'), '<b>' + money(x.totalCost) + '</b>');
+    h += '<div class="hr"></div>';
+    h += tr(t('totals.sell'), '<b>' + money(x.sellSubtotal) + '</b>');
+    if (x.discount) h += tr(t('totals.discount') + (x.discountType === 'pct' ? ' (' + num(x.discountValue) + '%)' : ''), '− ' + money(x.discount));
+    h += tr(t('totals.taxable'), money(x.taxable), 'mut');
+    h += tr(t('totals.vat') + ' (' + num(x.vatPct) + '%)', money(x.vat), 'mut');
+    h += tr(t('totals.ttc'), money(x.totalInclTax), 'big');
+    h += tr(t('totals.deposit') + ' (' + num(x.depositPct) + '%)', money(x.deposit), 'mut');
+    h += tr(t('totals.balance'), money(x.balance), 'mut');
+    h += '<div class="band' + (x.profit < 0 ? ' warn' : '') + '"><span>' + esc(t('totals.profit')) + ' <b>' + money(x.profit) + '</b></span>' +
+      '<span>' + esc(t('totals.markup')) + ' ' + num(x.markupPct, 1) + '% · ' + esc(t('totals.marginOnSell')) + ' ' + num(x.marginOnSellPct, 1) + '%</span></div>';
+    if (x.profit < 0) h += '<div class="band warn" style="margin-top:6px">' + esc(t('totals.warnLoss')) + '</div>';
+    if (!Number(q.vatPct)) h += '<div class="band warn" style="margin-top:6px">' + esc(t('totals.vatUnset')) + '</div>';
+    return h + '</div>';
+  }
+
+  function viewQuote(id) {
+    var q = quote(id);
+    if (!q) return go('#/quotes');
+    setTabs('quotes');
+    setTop({
+      title: q.number, sub: (customer(q.customerId) ? (customer(q.customerId).company || customer(q.customerId).name) : '—'),
+      back: true,
+      right: '<button class="iconbtn" data-act="pdf" data-id="' + q.id + '">' + ic('print', 19) + '</button>'
+    });
+    var custOpts = S.customers.map(function (c) { return '<option value="' + c.id + '"' + (q.customerId === c.id ? ' selected' : '') + '>' + esc(c.company ? c.company + ' — ' + c.name : c.name) + '</option>'; }).join('');
+    var h = '';
+    h += '<div class="card tight"><div class="row between" style="margin-bottom:8px"><b class="small">' + esc(t('quotes.title')) + '</b>' + statusBadge(q.status) + '</div>' +
+      '<div class="grid2">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.date')) + '</span><input class="inp" type="date" data-q="date" value="' + esc(q.date) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.validUntil')) + '</span><input class="inp" type="date" data-q="validUntil" value="' + esc(q.validUntil) + '"></label>' +
+      '</div>' +
+      '<div class="grid2">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.status')) + '</span><select class="inp" data-q="status">' +
+          ['draft', 'sent', 'accepted', 'rejected'].map(function (s) { return '<option value="' + s + '"' + (q.status === s ? ' selected' : '') + '>' + esc(t('status.' + s)) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.docLang')) + '</span><select class="inp" data-q="lang">' +
+          D.langs.map(function (l) { return '<option value="' + l + '"' + (q.lang === l ? ' selected' : '') + '>' + l.toUpperCase() + '</option>'; }).join('') + '</select></label>' +
+      '</div></div>';
+
+    h += '<div class="card tight"><div class="row between" style="margin-bottom:8px"><b class="small">' + esc(t('quotes.customer')) + '</b>' +
+      '<button class="small" style="color:var(--blue);font-weight:600" data-act="newClient">+ ' + esc(t('clients.new')) + '</button></div>' +
+      '<select class="inp" data-q="customerId" style="margin-bottom:9px"><option value="">— ' + esc(t('quotes.pick')) + ' —</option>' + custOpts + '</select>' +
+      '<label class="field"><span>' + esc(t('quotes.projectTitle')) + '</span><input class="inp" data-q="projectTitle" value="' + esc(q.projectTitle) + '" placeholder="Rénovation salle de bain 8 m²"></label>' +
+      '<div class="grid2">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.projectRef')) + '</span><input class="inp" data-q="projectRef" value="' + esc(q.projectRef) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.customerRef')) + '</span><input class="inp" data-q="customerRef" value="' + esc(q.customerRef) + '"></label>' +
+      '</div></div>';
+
+    q.sections.forEach(function (sec) {
+      h += '<div class="sechead"><input class="inp secinp" data-sec-title="' + sec.id + '" value="' + esc(sec.title) + '" placeholder="' + esc(t('quotes.sectionTitle')) + '">' +
+        '<button class="iconbtn ghost" data-act="delSection" data-sec="' + sec.id + '">' + ic('trash', 17) + '</button></div>';
+      sec.items.forEach(function (line, i) { h += lineHTML(line, i + 1, sec.id, sec.items.length, q.marginPct); });
+      h += '<button class="btn sm ghost full" data-act="addLine" data-sec="' + sec.id + '" style="margin-bottom:6px">' + ic('plus', 16) + ' ' + esc(t('quotes.addLine')) + '</button>';
+    });
+    h += '<button class="btn sm ghost full" data-act="addSection">' + ic('plus', 16) + ' ' + esc(t('quotes.addSection')) + '</button>';
+
+    h += '<div class="card tight" style="margin-top:14px"><b class="small">' + esc(t('quotes.more')) + '</b>' +
+      '<div class="grid2" style="margin-top:9px">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.transport')) + '</span><input class="inp" inputmode="decimal" data-q="transport" value="' + esc(q.transport) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.other')) + '</span><input class="inp" inputmode="decimal" data-q="otherExpenses" value="' + esc(q.otherExpenses) + '"></label>' +
+      '</div>' +
+      '<div class="grid2">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.overhead')) + '</span><input class="inp" inputmode="decimal" data-q="overheadPct" value="' + esc(q.overheadPct) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.margin')) + '</span><input class="inp" inputmode="decimal" data-q="marginPct" value="' + esc(q.marginPct) + '"></label>' +
+      '</div>' +
+      '<div class="grid3">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.discount')) + '</span><select class="inp" data-q="discountType">' +
+          '<option value="amount"' + (q.discountType === 'amount' ? ' selected' : '') + '>DH</option>' +
+          '<option value="pct"' + (q.discountType === 'pct' ? ' selected' : '') + '>%</option></select></label>' +
+        '<label class="field" style="margin:0"><span>&nbsp;</span><input class="inp" inputmode="decimal" data-q="discountValue" value="' + esc(q.discountValue) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.vat')) + '</span><input class="inp" inputmode="decimal" data-q="vatPct" value="' + esc(q.vatPct) + '"></label>' +
+      '</div>' +
+      '<div class="grid2">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.deposit')) + '</span><input class="inp" inputmode="decimal" data-q="depositPct" value="' + esc(q.depositPct) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.template')) + '</span><select class="inp" data-q="template">' +
+          D.templates.map(function (tp) { return '<option value="' + tp + '"' + (q.template === tp ? ' selected' : '') + '>' + esc(t('tpl.' + tp)) + '</option>'; }).join('') + '</select></label>' +
+      '</div>' +
+      '<label class="field" style="margin:0"><span>' + esc(t('quotes.notes')) + '</span><textarea class="inp" data-q="notes" rows="2">' + esc(q.notes) + '</textarea></label>' +
+      '</div>';
+
+    h += totalsHTML(q);
+
+    h += '<div class="btnrow" style="margin-bottom:20px">' +
+      '<button class="btn grow" data-act="pdf" data-id="' + q.id + '">' + ic('print', 18) + ' ' + esc(t('pdf.btn')) + '</button>' +
+      '<button class="btn ghost" data-act="share" data-id="' + q.id + '">' + ic('share', 18) + '</button>' +
+      '<button class="btn ghost" data-act="dupQuote" data-id="' + q.id + '">' + ic('copy', 18) + '</button>' +
+      '<button class="btn danger" data-act="delQuote" data-id="' + q.id + '">' + ic('trash', 18) + '</button>' +
+      '</div>';
+    view.innerHTML = h;
+
+    view.querySelectorAll('[data-q]').forEach(function (inp) {
+      var handler = function () {
+        var k = inp.getAttribute('data-q'), v = inp.value;
+        if (['transport', 'otherExpenses', 'overheadPct', 'marginPct', 'discountValue', 'vatPct', 'depositPct'].indexOf(k) >= 0) q[k] = v === '' ? '' : Number(v);
+        else q[k] = v;
+        save(); refresh(q);
+      };
+      inp.addEventListener('input', handler);
+      inp.addEventListener('change', handler);
+    });
+    view.querySelectorAll('[data-sec-title]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var s = q.sections.filter(function (x) { return x.id === inp.getAttribute('data-sec-title'); })[0];
+        if (s) { s.title = inp.value; save(); }
+      });
+    });
+    view.querySelectorAll('[data-l]').forEach(function (inp) {
+      var handler = function () {
+        var f = findLine(q, inp.getAttribute('data-l')); if (!f) return;
+        var k = inp.getAttribute('data-f'), v = inp.value;
+        if (k === 'desc' || k === 'cat' || k === 'unit') f.it[k] = v;
+        else if (k === 'marginPct' || k === 'sellUnit') f.it[k] = v === '' ? '' : Number(v);
+        else f.it[k] = v === '' ? 0 : Number(v);
+        save(); refresh(q);
+      };
+      inp.addEventListener('input', handler);
+      inp.addEventListener('change', handler);
+    });
+  }
+
+  function refresh(q) {
+    var x = quoteTotal(q);
+    view.querySelectorAll('[data-line]').forEach(function (el) {
+      var f = findLine(q, el.getAttribute('data-line')); if (!f) return;
+      var lt = C.lineTotals(f.it, q.marginPct);
+      el.querySelector('[data-out="cost"]').innerHTML = money(lt.unitCost);
+      el.querySelector('[data-out="total"]').innerHTML = money(lt.total);
+      el.querySelector('[data-out="profit"]').innerHTML = money(lt.profit);
+    });
+    var card = $('totalsCard');
+    if (card) card.outerHTML = totalsHTML(q);
+  }
+
+  ACT.addSection = function () {
+    var q = currentQuote(); if (!q) return;
+    q.sections.push({ id: uid('s'), title: t('quotes.section') + ' ' + (q.sections.length + 1), items: [emptyLine()] });
+    save(); viewQuote(q.id);
+  };
+  ACT.addLine = function (b) {
+    var q = currentQuote(); if (!q) return;
+    var sec = q.sections.filter(function (s) { return s.id === b.getAttribute('data-sec'); })[0];
+    if (!sec) return;
+    sec.items.push(emptyLine()); save(); viewQuote(q.id);
+  };
+  ACT.delSection = function (b) {
+    var q = currentQuote(); if (!q) return;
+    q.sections = q.sections.filter(function (s) { return s.id !== b.getAttribute('data-sec'); });
+    if (!q.sections.length) q.sections.push({ id: uid('s'), title: t('quotes.section') + ' 1', items: [emptyLine()] });
+    save(); viewQuote(q.id);
+  };
+  ACT.lineMenu = function (b) {
+    var q = currentQuote(); if (!q) return;
+    var id = b.getAttribute('data-id');
+    sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(t('quotes.section')) + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      '<button class="btn full ghost" style="margin-bottom:8px" data-act="dupLine" data-id="' + id + '">' + ic('copy', 18) + ' ' + esc(t('quotes.dup')) + '</button>' +
+      '<div class="btnrow" style="margin-bottom:8px">' +
+        '<button class="btn ghost grow" data-act="moveLine" data-id="' + id + '" data-dir="-1">' + ic('up', 18) + ' ' + esc(t('quotes.up')) + '</button>' +
+        '<button class="btn ghost grow" data-act="moveLine" data-id="' + id + '" data-dir="1">' + ic('down', 18) + ' ' + esc(t('quotes.down')) + '</button>' +
+      '</div>' +
+      '<button class="btn full danger" data-act="delLine" data-id="' + id + '">' + ic('trash', 18) + ' ' + esc(t('quotes.del')) + '</button>');
+  };
+  ACT.dupLine = function (b) {
+    var q = currentQuote(); if (!q) return;
+    var f = findLine(q, b.getAttribute('data-id')); if (!f) return;
+    var copy = JSON.parse(JSON.stringify(f.it)); copy.id = uid('l');
+    f.s.items.splice(f.s.items.indexOf(f.it) + 1, 0, copy);
+    save(); closeSheet(); viewQuote(q.id);
+  };
+  ACT.delLine = function (b) {
+    var q = currentQuote(); if (!q) return;
+    var f = findLine(q, b.getAttribute('data-id')); if (!f) return;
+    f.s.items = f.s.items.filter(function (x) { return x.id !== f.it.id; });
+    if (!f.s.items.length) f.s.items.push(emptyLine());
+    save(); closeSheet(); viewQuote(q.id);
+  };
+  ACT.moveLine = function (b) {
+    var q = currentQuote(); if (!q) return;
+    var f = findLine(q, b.getAttribute('data-id')); if (!f) return;
+    var dir = Number(b.getAttribute('data-dir')), i = f.s.items.indexOf(f.it), j = i + dir;
+    if (j < 0 || j >= f.s.items.length) return closeSheet();
+    f.s.items.splice(i, 1); f.s.items.splice(j, 0, f.it);
+    save(); closeSheet(); viewQuote(q.id);
+  };
+  ACT.dupQuote = function (b) {
+    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    var copy = JSON.parse(JSON.stringify(q));
+    copy.id = uid('q'); copy.number = nextNumber(); copy.status = 'draft'; copy.date = iso();
+    copy.validUntil = addDays(iso(), Number(S.company && S.company.validityDays) || 30);
+    S.quotes.unshift(copy); save(); toast(t('toast.saved')); go('#/quote/' + copy.id);
+  };
+  ACT.delQuote = function (b) {
+    if (!confirm(t('quotes.deleteQ'))) return;
+    S.quotes = S.quotes.filter(function (q) { return q.id !== b.getAttribute('data-id'); });
+    save(); toast(t('toast.deleted')); go('#/quotes');
+  };
+  function currentQuote() {
+    var m = location.hash.match(/#\/quote\/(.+)$/);
+    return m ? quote(m[1]) : null;
+  }
+  /* ================= DOCUMENT / PDF ================= */
+  var THEMES = {
+    modern: { ink: '#111a2b', soft: '#5b6678', line: '#e2e7ee', accent: '#2fb37a', head: '#111a2b', headInk: '#ffffff', serif: false },
+    premium: { ink: '#24303f', soft: '#5b6678', line: '#e5e1d8', accent: '#b8862f', head: '#24303f', headInk: '#ffffff', serif: false },
+    classic: { ink: '#1c1c1c', soft: '#5c5c5c', line: '#d8d8d8', accent: '#8a6d3b', head: '#ffffff', headInk: '#1c1c1c', serif: true },
+    luxury: { ink: '#12352b', soft: '#4f6b60', line: '#dfe6e1', accent: '#b8862f', head: '#12352b', headInk: '#ffffff', serif: true },
+    corporate: { ink: '#1c3f7a', soft: '#546a8c', line: '#dde4ef', accent: '#1c3f7a', head: '#1c3f7a', headInk: '#ffffff', serif: false }
+  };
+
+  function buildDoc(q) {
+    var L = q.lang || 'fr';
+    var T = THEMES[q.template] || THEMES.modern;
+    var x = quoteTotal(q);
+    var co = S.company || {};
+    var cu = customer(q.customerId) || {};
+    var cur = co.currency || 'MAD';
+    var RTL = L === 'ar';
+    function m(n) { return '<bdi dir="ltr">' + C.money(n, L, cur) + '</bdi>'; }
+    function T_(k) { return (I[L] || I.fr)[k] || k; }
+    var terms = q.terms || (co.terms && co.terms[L]) || '';
+    var rows = '', n = 0;
+    q.sections.forEach(function (sec) {
+      var items = sec.items.filter(function (it) { return String(it.desc || '').trim() !== ''; });
+      if (!items.length) return;
+      rows += '<tr class="sec"><td colspan="6">' + esc(sec.title) + '</td></tr>';
+      items.forEach(function (it) {
+        n++;
+        var lt = C.lineTotals(it, q.marginPct);
+        rows += '<tr><td class="ix">' + n + '</td><td class="des">' + esc(it.desc) + '</td>' +
+          '<td class="c">' + num(lt.qty) + '</td>' +
+          '<td class="c">' + esc(T_('unit.' + it.unit)) + '</td>' +
+          '<td class="r">' + m(lt.sellUnit) + '</td>' +
+          '<td class="r b">' + m(lt.total) + '</td></tr>';
+      });
+    });
+    var pay = '';
+    if (Number(q.depositPct)) {
+      pay = '<tr><td>' + esc(T_('pdf.deposit')) + ' (' + num(q.depositPct) + '%)</td><td class="r">' + m(x.deposit) + '</td></tr>' +
+        '<tr><td>' + esc(T_('pdf.balance')) + '</td><td class="r">' + m(x.balance) + '</td></tr>';
+    }
+    return '<div class="docpaper ' + (T.serif ? 'serif' : '') + '" dir="' + (RTL ? 'rtl' : 'ltr') + '" style="--dk:' + T.ink + ';--soft:' + T.soft + ';--ln:' + T.line + ';--acc:' + T.accent + ';--hd:' + T.head + ';--hdi:' + T.headInk + '">' +
+      '<div class="dtop"><div class="dbrand">' +
+        (co.logo ? '<img src="' + co.logo + '" alt="">' : '') +
+        '<div><div class="dco">' + esc(co.name || '') + '</div>' +
+          '<div class="dmeta" dir="auto">' + [co.legal, co.address, co.city].filter(Boolean).map(esc).join('<br>') + '</div>' +
+          '<div class="dmeta">' + [co.phone ? 'Tél. ' + co.phone : '', co.email || ''].filter(Boolean).map(esc).join(' · ') + '</div>' +
+        '</div></div>' +
+        '<div class="dtitle"><div class="dt">' + esc(T_('pdf.docTitle')) + '</div>' +
+          '<div class="dn">N° ' + esc(q.number) + '</div>' +
+          '<div class="dmeta">' + esc(T_('pdf.date')) + ' : ' + dLabel(q.date) + '</div>' +
+          '<div class="dmeta">' + esc(T_('pdf.validity')) + ' : ' + dLabel(q.validUntil) + '</div></div></div>' +
+      '<div class="dparties">' +
+        '<div class="dbox"><div class="dlbl">' + esc(T_('pdf.client')) + '</div>' +
+          '<div class="dnm">' + esc(cu.company || cu.name || '—') + '</div>' +
+          '<div class="dmeta" dir="auto">' + [cu.company ? cu.name : '', cu.billing, cu.city, cu.phone, cu.email, cu.ice ? 'ICE : ' + cu.ice : ''].filter(Boolean).map(esc).join('<br>') + '</div>' +
+          (cu.projectAddr ? '<div class="dmeta" dir="auto"><b>' + esc(T_('clients.projectAddr')) + ' :</b> ' + esc(cu.projectAddr) + '</div>' : '') +
+        '</div>' +
+        '<div class="dbox"><div class="dlbl">' + esc(T_('pdf.project')) + '</div>' +
+          '<div class="dnm">' + esc(q.projectTitle || '—') + '</div>' +
+          '<div class="dmeta">' + [q.projectRef ? esc(T_('quotes.projectRef')) + ' : ' + esc(q.projectRef) : '', q.customerRef ? esc(T_('quotes.customerRef')) + ' : ' + esc(q.customerRef) : ''].filter(Boolean).join('<br>') + '</div>' +
+        '</div></div>' +
+      '<table class="dtab"><thead><tr><th class="ix"></th><th class="des">' + esc(T_('pdf.designation')) + '</th><th class="c">' + esc(T_('pdf.qty')) + '</th>' +
+        '<th class="c">' + esc(T_('pdf.unit')) + '</th><th class="r">' + esc(T_('pdf.unitPrice')) + '</th><th class="r">' + esc(T_('pdf.total')) + '</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table>' +
+      '<div class="dsum"><table>' +
+        '<tr><td>' + esc(T_('totals.sell')) + '</td><td class="r">' + m(x.sellSubtotal) + '</td></tr>' +
+        (x.discount ? '<tr><td>' + esc(T_('totals.discount')) + '</td><td class="r">− ' + m(x.discount) + '</td></tr>' : '') +
+        '<tr><td>' + esc(T_('totals.taxable')) + '</td><td class="r">' + m(x.taxable) + '</td></tr>' +
+        '<tr><td>' + esc(T_('totals.vat')) + ' ' + num(q.vatPct) + '%</td><td class="r">' + m(x.vat) + '</td></tr>' +
+        '<tr class="dttc"><td>' + esc(T_('totals.ttc')) + '</td><td class="r">' + m(x.totalInclTax) + '</td></tr>' +
+        pay + '</table></div>' +
+      '<div class="dwords"><b>' + esc(T_('pdf.words')) + ' :</b> ' + esc(C.amountInWords(x.totalInclTax, L, cur)) + '</div>' +
+      (terms ? '<div class="dterms"><div class="dlbl">' + esc(T_('pdf.terms')) + '</div><div class="dmeta">' + esc(terms).replace(/\n/g, '<br>') + '</div></div>' : '') +
+      '<div class="dsign"><div class="dsignbox"><div class="dlbl">' + esc(T_('pdf.sign')) + '</div><div class="dline"></div></div>' +
+        '<div class="dsignbox">' + (co.stamp ? '<img class="dstamp" src="' + co.stamp + '" alt="">' : '<div class="dlbl">' + esc(T_('pdf.stamp')) + '</div>') +
+        (co.signature ? '<img class="dsig" src="' + co.signature + '" alt="">' : '') + '</div></div>' +
+      '<div class="dfoot">' + [co.legal || co.name, co.ice ? 'ICE ' + co.ice : '', co.if ? 'IF ' + co.if : '', co.rc ? 'RC ' + co.rc : '', co.bank || ''].filter(Boolean).map(esc).join(' · ') + '</div>' +
+      '</div>';
+  }
+
+  ACT.pdf = function (b) {
+    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    var host = $('docview');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'docview'; host.className = 'docview';
+      document.body.appendChild(host);
+    }
+    host.innerHTML = '<div class="docbar"><button class="btn sm" data-act="doPrint">' + ic('print', 17) + ' ' + esc(t('pdf.print')) + '</button>' +
+      '<button class="btn sm ghost" data-act="shareDoc" data-id="' + q.id + '">' + ic('share', 17) + '</button>' +
+      '<button class="btn sm ghost" data-act="closeDoc">' + ic('x', 17) + '</button></div>' +
+      '<div class="doccwrap">' + buildDoc(q) + '</div>';
+    host.classList.add('on');
+    document.body.style.overflow = 'hidden';
+  };
+  ACT.closeDoc = function () { var h = $('docview'); if (h) h.classList.remove('on'); document.body.style.overflow = ''; };
+  ACT.doPrint = function () { window.print(); };
+  function quoteText(q) {
+    var x = quoteTotal(q), cu = customer(q.customerId) || {}, co = S.company || {};
+    var L = q.lang || 'fr', T_ = function (k) { return (I[L] || I.fr)[k] || k; };
+    var lines = [];
+    lines.push(T_('pdf.docTitle') + ' N° ' + q.number);
+    lines.push((co.name || '') + (co.phone ? ' · ' + co.phone : ''));
+    if (cu.name) lines.push(T_('pdf.client') + ' : ' + (cu.company || cu.name));
+    if (q.projectTitle) lines.push(T_('pdf.project') + ' : ' + q.projectTitle);
+    lines.push('');
+    q.sections.forEach(function (s) {
+      s.items.forEach(function (it) {
+        if (!it.desc) return;
+        var lt = C.lineTotals(it, q.marginPct);
+        lines.push('• ' + it.desc + ' — ' + num(lt.qty) + ' ' + T_('unit.' + it.unit) + ' × ' + C.money(lt.sellUnit, L, co.currency) + ' = ' + C.money(lt.total, L, co.currency));
+      });
+    });
+    lines.push('');
+    lines.push(T_('totals.ttc') + ' : ' + C.money(x.totalInclTax, L, co.currency));
+    if (Number(q.depositPct)) lines.push(T_('totals.deposit') + ' : ' + C.money(x.deposit, L, co.currency));
+    lines.push(C.amountInWords(x.totalInclTax, L, co.currency));
+    return lines.join('\n');
+  }
+  ACT.share = function (b) { shareQuote(quote(b.getAttribute('data-id'))); };
+  ACT.shareDoc = function (b) { shareQuote(quote(b.getAttribute('data-id'))); };
+  function shareQuote(q) {
+    if (!q) return;
+    var txt = quoteText(q), cu = customer(q.customerId) || {};
+    if (navigator.share) {
+      navigator.share({ title: q.number, text: txt }).catch(function () {});
+      return;
+    }
+    var phone = String(cu.phone || '').replace(/\D/g, '').replace(/^0/, '212');
+    if (confirm(t('pdf.share') + ' WhatsApp ?')) window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(txt), '_blank');
+    else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast(t('toast.copied')); });
+  }
+
+  /* ================= RÉGLAGES ================= */
+  function viewSettings() {
+    setTabs('settings');
+    setTop({ title: t('settings.title'), sub: S.account ? S.account.email : '' });
+    var co = S.company || {};
+    view.innerHTML =
+      '<div class="card tight"><b class="small">' + esc(t('settings.lang')) + '</b>' +
+        '<div class="langpick" style="margin:10px 0 0">' + ['fr', 'ar', 'en'].map(function (l) {
+          return '<button data-act="setLang" data-lang="' + l + '" class="' + (lang() === l ? 'on' : '') + '">' + (l === 'fr' ? 'Français' : l === 'ar' ? 'العربية' : 'English') + '</button>';
+        }).join('') + '</div></div>' +
+      '<div class="card tight"><b class="small">' + esc(t('settings.defaults')) + '</b>' +
+        '<div class="grid2" style="margin-top:9px">' +
+          '<label class="field" style="margin:0"><span>' + esc(t('settings.tax')) + '</span><input class="inp" inputmode="decimal" data-st="vat" value="' + esc(co.vat) + '"></label>' +
+          '<label class="field" style="margin:0"><span>' + esc(t('company.depositDefault')) + '</span><input class="inp" inputmode="decimal" data-st="depositPct" value="' + esc(co.depositPct) + '"></label>' +
+        '</div>' +
+        '<div class="grid2">' +
+          '<label class="field" style="margin:0"><span>' + esc(t('company.validityDays')) + '</span><input class="inp" inputmode="numeric" data-st="validityDays" value="' + esc(co.validityDays) + '"></label>' +
+          '<label class="field" style="margin:0"><span>' + esc(t('settings.currency')) + '</span><select class="inp" data-st="currency">' +
+            D.currencies.map(function (x) { return '<option value="' + x + '"' + (co.currency === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
+        '</div></div>' +
+      '<div class="card tight"><div class="row between"><b class="small">' + esc(t('company.title')) + '</b>' +
+        '<button class="small" style="color:var(--blue);font-weight:600" data-go="#/company">' + esc(t('common.edit')) + '</button></div>' +
+        '<div class="small muted" style="margin-top:6px">' + esc([co.name, co.city, co.phone].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<div class="card tight"><b class="small">' + esc(t('settings.data')) + '</b>' +
+        '<div class="note info" style="margin:9px 0"><b>' + esc(t('settings.storage')) + '</b><br>' + esc(t('settings.storageNote')) + '</div>' +
+        '<div class="grid2" style="margin-top:4px">' +
+          '<button class="btn ghost" data-act="backup">' + esc(t('settings.backup')) + '</button>' +
+          '<button class="btn ghost" data-act="restoreBtn">' + esc(t('settings.restore')) + '</button>' +
+          '<button class="btn ghost" data-act="reloadSamples">' + esc(t('settings.sample')) + '</button>' +
+          '<button class="btn danger" data-act="wipe">' + esc(t('settings.wipe')) + '</button>' +
+        '</div>' +
+        '<input type="file" id="restoreFile" accept="application/json,.json" hidden></div>' +
+      '<div class="card tight"><div class="row between"><b class="small">' + esc(t('settings.account')) + '</b>' +
+        '<button class="btn sm ghost" data-act="logout">' + ic('logout', 17) + ' ' + esc(t('auth.logout')) + '</button></div>' +
+        '<div class="small muted" style="margin-top:6px">' + esc((S.account && S.account.name) || '') + ' · ' + esc((S.account && S.account.email) || '') + '</div>' +
+        (S.account && S.account.demo ? '<div class="tiny" style="color:var(--amber);margin-top:4px">' + esc(t('settings.demoHint')) + '</div>' : '') + '</div>' +
+      '<div class="tiny muted" style="text-align:center;padding:10px 0 24px">DEVIS PRO · phase 1 · ' + esc(S.quotes.length + ' ' + t('nav.quotes').toLowerCase() + ' · ' + S.customers.length + ' ' + t('nav.clients').toLowerCase()) + '</div>';
+    view.querySelectorAll('[data-st]').forEach(function (inp) {
+      var h = function () {
+        var k = inp.getAttribute('data-st');
+        S.company = S.company || {};
+        S.company[k] = (inp.tagName === 'SELECT') ? inp.value : (inp.value === '' ? '' : Number(inp.value));
+        save();
+      };
+      inp.addEventListener('input', h); inp.addEventListener('change', h);
+    });
+  }
+  ACT.backup = function () {
+    var blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'devis-pro-sauvegarde-' + iso() + '.json';
+    a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  };
+  ACT.restoreBtn = function () {
+    var f = $('restoreFile');
+    f.onchange = function () {
+      var file = f.files && f.files[0]; if (!file) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        try {
+          var data = JSON.parse(fr.result);
+          if (!data || !data.v) throw new Error('bad');
+          if (!confirm(t('settings.restoreQ'))) return;
+          S = data; save(); applyLang(); toast(t('toast.restored')); go('#/home');
+        } catch (e) { toast(t('toast.badBackup')); }
+      };
+      fr.readAsText(file); f.value = '';
+    };
+    f.click();
+  };
+  ACT.reloadSamples = function () {
+    if (!confirm(t('settings.sample') + ' ?')) return;
+    seedSamples(true); toast(t('toast.sample')); go('#/home');
+  };
+  ACT.wipe = function () {
+    if (!confirm(t('settings.wipeQ'))) return;
+    localStorage.removeItem(KEY); S = blank(); save(); toast(t('toast.wiped')); go('#/auth');
+  };
+  ACT.logout = function () { S.locked = true; save(); authTab = 'login'; go('#/auth'); };
+
+  /* ================= ROUTEUR ================= */
+  function route() {
+    applyLang();
+    var h = location.hash || '';
+    if (!S.account || S.locked) { viewAuth(); return; }
+    if (!S.company && h.indexOf('#/company') !== 0) { viewCompany(); return; }
+    if (h.indexOf('#/quote/') === 0) { viewQuote(h.slice(8)); return; }
+    if (h === '#/quotes') return viewQuotes();
+    if (h === '#/clients') return viewClients();
+    if (h === '#/settings') return viewSettings();
+    if (h === '#/company') return viewCompany();
+    if (h === '#/auth') return viewAuth();
+    return viewHome();
+  }
+
+  function applyLang() {
+    document.documentElement.lang = lang();
+    document.documentElement.dir = lang() === 'ar' ? 'rtl' : 'ltr';
+  }
+
+  applyLang();
+  route();
+
+  /* ?doc=<id> ouvre directement le document (impression / lien local) */
+  try {
+    var m = (location.search || '').match(/[?&]doc=([^&]+)/);
+    if (m) setTimeout(function () { ACT.pdf({ getAttribute: function () { return decodeURIComponent(m[1]); } }); }, 80);
+  } catch (e) {}
+})();
