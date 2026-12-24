@@ -196,7 +196,16 @@ html[dir="rtl"] select.inp{background-position:left 12px center;padding-right:12
   .dtop{flex-direction:column;gap:8px}
   .dtitle{text-align:start}
   .dparties{flex-direction:column;gap:8px}
-  .dtab th,.dtab td{padding:7px 6px}
+  .dtab{table-layout:fixed;font-size:9.2px}
+  .dtab .ix{display:none}
+  .dtab th:nth-child(1){width:0}
+  .dtab th:nth-child(2){width:40%}
+  .dtab th:nth-child(3){width:10%}
+  .dtab th:nth-child(4){width:14%}
+  .dtab th:nth-child(5){width:16%}
+  .dtab th:nth-child(6){width:20%}
+  .dtab th{font-size:8px;padding:5px 4px}
+  .dtab th,.dtab td{padding:5px 4px;word-break:break-word;overflow-wrap:anywhere}
   .dsum table{width:100%}
   .dsign{flex-direction:column;gap:14px}
 }
