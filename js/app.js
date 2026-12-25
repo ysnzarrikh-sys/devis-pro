@@ -149,6 +149,7 @@
         '<label class="field"><span>' + esc(t('auth.password')) + '</span><input class="inp" id="aPass" type="password" autocomplete="' + (reg ? 'new-password' : 'current-password') + '"></label>' +
         '<div class="note">' + esc(t('auth.cloudNote')) + '</div>' +
         '<button class="btn full" data-act="cloudAuth">' + esc(reg ? t('auth.create') : t('auth.login')) + '</button>' +
+        (reg ? '' : '<div style="text-align:center;margin-top:10px"><button class="small" style="color:var(--blue);font-weight:600" data-go="#/forgot">' + esc(t('auth.forgot')) + '</button></div>') +
         '<div style="text-align:center;margin-top:14px"><button class="small" style="color:var(--blue);font-weight:600" data-act="switchAuth">' +
           esc(reg ? t('auth.haveAccount') : t('auth.noAccount')) + '</button></div>' +
         '<div style="text-align:center;margin-top:6px"><button class="small" style="color:#66738a;font-weight:600" data-act="authMode" data-mode="local">' +
@@ -1002,7 +1003,7 @@
   function syncLine() {
     if (!window.DPSync) return '';
     var st = window.DPSync.status();
-    if (!window.DPSync.signedIn()) return t('sync.off');
+    if (!window.DPSync.signedIn()) return st.expired ? t('sync.expired') : t('sync.off');
     var map = { off: t('sync.off'), idle: t('sync.idle'), syncing: t('sync.syncing'), ok: t('sync.ok'), error: t('sync.error'), offline: t('sync.offline') };
     var s = (window.DPSync.email() || '') + ' · ' + (map[st.status] || '');
     if (st.at && st.status === 'ok') s += ' · ' + t('sync.last') + ' ' + new Date(st.at).toLocaleTimeString();
@@ -1024,10 +1025,69 @@
     save(); route(); toast(t('sync.off'));
   };
 
+  /* ================= MOT DE PASSE OUBLIÉ ================= */
+  var recoveryMode = false;
+  function viewForgot() {
+    setTabs(null); tabbar.hidden = true;
+    setTop({ title: '' });
+    view.innerHTML =
+      '<div class="authwrap">' +
+        '<h1>' + esc(t('auth.forgotTitle')) + '</h1>' +
+        '<div class="lead">' + esc(t('auth.forgotLead')) + '</div>' +
+        '<label class="field"><span>' + esc(t('auth.email')) + '</span><input class="inp" id="fEmail" type="email" inputmode="email" autocomplete="email" value="' + esc((S.account && S.account.email) || '') + '"></label>' +
+        '<button class="btn full" data-act="sendReset">' + esc(t('auth.forgotSend')) + '</button>' +
+        '<div style="text-align:center;margin-top:14px"><button class="small" style="color:var(--blue);font-weight:600" data-go="#/auth">' + esc(t('auth.backToLogin')) + '</button></div>' +
+      '</div>';
+  }
+  ACT.sendReset = function () {
+    var email = ($('fEmail').value || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast(t('auth.errEmail'));
+    if (!window.DPSync) return toast(t('sync.errNet'));
+    var back = location.origin + location.pathname;
+    toast(t('sync.working'));
+    window.DPSync.recover(email, back).then(function (r) {
+      if (!r.ok && r.code === 'limit') return toast(t('sync.errLimit'));
+      if (!r.ok && r.code === 'net') return toast(t('sync.errNet'));
+      toast(t('auth.forgotSent'));
+      go('#/auth');
+    });
+  };
+  function viewNewPass() {
+    setTabs(null); tabbar.hidden = true;
+    setTop({ title: '' });
+    view.innerHTML =
+      '<div class="authwrap">' +
+        '<h1>' + esc(t('auth.newPassTitle')) + '</h1>' +
+        '<div class="lead">' + esc(t('auth.newPassLead')) + '</div>' +
+        '<label class="field"><span>' + esc(t('auth.newPass')) + '</span><input class="inp" id="nPass" type="password" autocomplete="new-password"></label>' +
+        '<label class="field"><span>' + esc(t('auth.newPass2')) + '</span><input class="inp" id="nPass2" type="password" autocomplete="new-password"></label>' +
+        '<button class="btn full" data-act="savePass">' + esc(t('auth.newPassSave')) + '</button>' +
+      '</div>';
+  }
+  ACT.savePass = function () {
+    var p1 = $('nPass').value || '', p2 = $('nPass2').value || '';
+    if (p1.length < 6) return toast(t('auth.errPass6'));
+    if (p1 !== p2) return toast(t('auth.errPassMatch'));
+    window.DPSync.setPassword(p1).then(function (r) {
+      if (!r.ok) return toast(r.code === 'bad' ? t('auth.linkBad') : t('sync.errNet'));
+      var em = window.DPSync.email();
+      S.account = S.account || {};
+      S.account.email = em || S.account.email;
+      S.account.cloud = true;
+      S.account.name = S.account.name || window.DPSync.name() || em;
+      S.locked = false;
+      recoveryMode = false;
+      save();
+      toast(t('auth.newPassDone'));
+      return window.DPSync.sync(S).then(function () { go(S.company ? '#/home' : '#/company'); });
+    });
+  };
+
   /* ================= ROUTEUR ================= */
   function route() {
     applyLang();
     var h = location.hash || '';
+    if (recoveryMode) { viewNewPass(); return; }
     if (!S.account || S.locked) { viewAuth(); return; }
     if (!S.company && h.indexOf('#/company') !== 0) { viewCompany(); return; }
     if (h.indexOf('#/quote/') === 0) { viewQuote(h.slice(8)); return; }
@@ -1036,6 +1096,7 @@
     if (h === '#/settings') return viewSettings();
     if (h === '#/company') return viewCompany();
     if (h === '#/auth') return viewAuth();
+    if (h === '#/forgot') return viewForgot();
     return viewHome();
   }
 
@@ -1046,7 +1107,18 @@
 
   applyLang();
   if (S.account && !S.account.hash && !S.locked) { S.locked = false; }
-  route();
+  var recTok = null;
+  try { recTok = window.DPSync ? window.DPSync.readRecovery() : null; } catch (e) {}
+  if (recTok) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    recoveryMode = true;
+    window.DPSync.adoptRecovery(recTok).then(function (ok) {
+      if (!ok) { recoveryMode = false; toast(t('auth.linkBad')); }
+      route();
+    });
+  } else {
+    route();
+  }
 
   /* phase 2 : au démarrage, si un compte est connecté, on synchronise en arrière-plan */
   if (window.DPSync) {
