@@ -219,3 +219,9 @@ html[dir="rtl"] select.inp{background-position:left 12px center;padding-right:12
   .dtab tr.sec td{background:#f1f4f8 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .dtab th,.dsum tr.dttc td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* pastilles de filtre (bibliothèque de prix) : une seule ligne qui défile */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;padding:9px 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:650;font-size:13px;white-space:nowrap;color:var(--navy)}
+.chips button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
