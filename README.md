@@ -77,3 +77,14 @@ Dans le `localStorage` du navigateur, sous la clé `devispro.v1`. Pas de serveur
 ## Données d'exemple
 
 Trois clients et trois devis (salle de bain à Casablanca en français, électricité de café en arabe, peinture de bureaux en français) sur trois métiers. Les prix de la bibliothèque sont des ordres de grandeur de décembre 2026, à corriger avec les prix réels des fournisseurs : ils sont marqués comme indicatifs et ne doivent pas être présentés comme officiels.
+
+## Phase 2 — comptes et synchronisation (Supabase)
+
+Un compte (e-mail + mot de passe) permet de retrouver les mêmes devis, clients et données d'entreprise sur le téléphone et sur l'ordinateur.
+
+- **Le local reste la source de vérité.** Chaque écriture va d'abord dans le stockage du téléphone. La synchronisation part 1,2 s après, et seulement si un compte est connecté. Hors ligne ou sans compte, l'application fonctionne exactement comme en phase 1.
+- **Fusion par enregistrement.** Deux appareils qui modifient des devis différents ne s'écrasent pas : chaque client et chaque devis porte un horodatage (`u`) et la version la plus récente gagne. Les suppressions sont conservées (tombstones dans `del`) pour qu'un devis supprimé ne revienne pas depuis l'autre appareil.
+- **Isolation.** Une seule table `public.docs (user_id, key, data jsonb, updated_at)`, RLS activée : chaque utilisateur ne lit et n'écrit que ses propres lignes (`auth.uid() = user_id`). La clé publique du projet est dans `js/sync.js` ; sans connexion, l'API répond 401.
+- **Configuration du projet** : org « Zytech », projet « devis-pro », plan Free, région Europe. Confirmation d'e-mail désactivée à l'inscription (l'utilisateur crée son compte dans l'application sans passer par sa boîte mail).
+- **Fichiers** : `js/sync.js` (aucune dépendance, `fetch`), écran de connexion à deux modes (« Compte (synchronisé) » / « Cet appareil »), carte « Synchronisation » dans Réglages (état, Synchroniser maintenant, se déconnecter).
+- **Limites connues** : pas encore de récupération de mot de passe par e-mail, pas de partage entre plusieurs personnes, pas de photos d'entreprise synchronisées au-delà de la taille d'un document JSON (les images sont compressées avant stockage).
