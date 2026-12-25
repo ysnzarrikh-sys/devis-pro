@@ -86,7 +86,8 @@
       check: '<path d="M4.5 12.5 9.5 17.5 19.5 6.5"/>',
       x: '<path d="M6 6l12 12M18 6 6 18"/>',
       calc: '<rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8 7.5h8M8 12h2M12 12h2M16 12h.01M8 16h2M12 16h2M16 16h.01"/>',
-      logout: '<path d="M15 4.5H19a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-4"/><path d="M11 8 7 12l4 4M7 12h9"/>'
+      logout: '<path d="M15 4.5H19a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-4"/><path d="M11 8 7 12l4 4M7 12h9"/>',
+      chart: '<path d="M4 20V11M10 20V4.5M16 20v-6.5M21.5 20H2.5"/>'
     }[name] || '';
     return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
   }
@@ -396,6 +397,9 @@
         '<div class="kpi"><div class="lbl">' + esc(t('status.draft') + ' + ' + t('status.sent')) + '</div><div class="val">' + money(sum.pending) + '</div></div>' +
         '<div class="kpi"><div class="lbl">' + esc(t('clients.title')) + '</div><div class="val">' + S.customers.length + '</div></div>' +
       '</div>' +
+      '<div class="btnrow" style="margin-bottom:10px">' +
+        '<button class="btn ghost grow" data-go="#/dash">' + ic('chart', 18) + ' ' + esc(t('dash.title')) + '</button>' +
+      '</div>' +
       '<div class="btnrow" style="margin-bottom:14px">' +
         '<button class="btn grow" data-act="newQuote">' + ic('plus', 18) + ' ' + esc(t('quotes.new')) + '</button>' +
         '<button class="btn ghost" data-act="newClient" style="white-space:nowrap">' + ic('users', 18) + ' ' + esc(t('nav.clients')) + '</button>' +
@@ -491,11 +495,11 @@
     setTop({ title: t('quotes.title'), right: '<button class="iconbtn" data-act="newQuote">' + ic('plus', 20) + '</button>' });
     var all = S.quotes.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
     var counts = { all: all.length };
-    ['draft', 'sent', 'accepted', 'rejected'].forEach(function (s) { counts[s] = all.filter(function (q) { return q.status === s; }).length; });
+    ['draft', 'sent', 'accepted', 'invoiced', 'rejected'].forEach(function (s) { counts[s] = all.filter(function (q) { return q.status === s; }).length; });
     var list = qFilter === 'all' ? all : all.filter(function (q) { return q.status === qFilter; });
     view.innerHTML =
       '<div class="btnrow" style="margin-bottom:12px;flex-wrap:nowrap;overflow:auto;-webkit-overflow-scrolling:touch">' +
-      ['all', 'draft', 'sent', 'accepted', 'rejected'].map(function (s) {
+      ['all', 'draft', 'sent', 'accepted', 'invoiced', 'rejected'].map(function (s) {
         return '<button class="btn sm ' + (qFilter === s ? '' : 'ghost') + '" data-act="qFilter" data-s="' + s + '" style="flex:none">' +
           esc(s === 'all' ? t('common.all') : t('status.' + s)) + ' <span class="tiny" style="opacity:.7">' + counts[s] + '</span></button>';
       }).join('') + '</div>' +
@@ -785,7 +789,7 @@
       '</div>' +
       '<div class="grid2">' +
         '<label class="field" style="margin:0"><span>' + esc(t('quotes.status')) + '</span><select class="inp" data-q="status">' +
-          ['draft', 'sent', 'accepted', 'rejected'].map(function (s) { return '<option value="' + s + '"' + (q.status === s ? ' selected' : '') + '>' + esc(t('status.' + s)) + '</option>'; }).join('') + '</select></label>' +
+          ['draft', 'sent', 'accepted', 'invoiced', 'rejected'].map(function (s) { return '<option value="' + s + '"' + (q.status === s ? ' selected' : '') + '>' + esc(t('status.' + s)) + '</option>'; }).join('') + '</select></label>' +
         '<label class="field" style="margin:0"><span>' + esc(t('quotes.docLang')) + '</span><select class="inp" data-q="lang">' +
           D.langs.map(function (l) { return '<option value="' + l + '"' + (q.lang === l ? ' selected' : '') + '>' + l.toUpperCase() + '</option>'; }).join('') + '</select></label>' +
       '</div></div>';
@@ -836,6 +840,11 @@
           D.profTemplates.map(function (pt) { return '<option value="' + pt.id + '"' + (q.profTemplate === pt.id ? ' selected' : '') + '>' + esc(pt.name[lang()] || pt.name.fr) + '</option>'; }).join('') +
         '</select></label>' +
         '<label class="field" style="margin:0"><span>&nbsp;</span><button class="btn ghost full" data-act="quoteHistory" data-id="' + q.id + '">' + ic('doc', 17) + ' ' + esc(t('hist.title')) + ' (' + ((q.history || []).length) + ')</button></label>' +
+      '</div>' +
+      '<div class="btnrow">' +
+        '<button class="btn sm ghost grow" data-go="#/calc/' + q.id + '">' + ic('gear', 16) + ' ' + esc(t('calc.title')) + '</button>' +
+        '<button class="btn sm ghost grow" data-go="#/assist/' + q.id + '">' + ic('doc', 16) + ' ' + esc(t('asst.title')) + '</button>' +
+      '</div>' +
       '</div>' +
       '<label class="field" style="margin:0"><span>' + esc(t('quotes.notes')) + '</span><textarea class="inp" data-q="notes" rows="2">' + esc((q.notesByLang && q.notesByLang[q.lang || 'fr']) || q.notes) + '</textarea></label>' +
       '</div>';
@@ -964,6 +973,288 @@
     var m = location.hash.match(/#\/quote\/(.+)$/);
     return m ? quote(m[1]) : null;
   }
+  /* ================= TABLEAU DE BORD ================= */
+  function monthKey(d) { return String(d || '').slice(0, 7); }
+  function viewDash() {
+    setTabs('home');
+    setTop({ title: t('dash.title'), sub: t('dash.sub'), back: true });
+    var all = (S.quotes || []).slice();
+    var agg = { quoted: 0, accepted: 0, invoiced: 0, waiting: 0, rejected: 0, count: all.length, profit: 0 };
+    all.forEach(function (q) {
+      var x = quoteTotal(q);
+      agg.quoted += x.totalInclTax;
+      if (q.status === 'accepted') { agg.accepted += x.totalInclTax; agg.profit += x.profit; }
+      else if (q.status === 'invoiced') { agg.invoiced += x.totalInclTax; agg.profit += x.profit; }
+      else if (q.status === 'sent' || q.status === 'draft') agg.waiting += x.totalInclTax;
+      else if (q.status === 'rejected') agg.rejected += x.totalInclTax;
+    });
+    var months = [];
+    var now = new Date();
+    for (var i = 5; i >= 0; i--) {
+      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({ key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), label: d.toLocaleDateString(lang() === 'ar' ? 'ar-MA' : (lang() === 'en' ? 'en-GB' : 'fr-FR'), { month: 'short' }), quoted: 0, won: 0, count: 0 });
+    }
+    all.forEach(function (q) {
+      var k = monthKey(q.date);
+      var m = months.filter(function (x) { return x.key === k; })[0];
+      if (!m) return;
+      var x = quoteTotal(q);
+      m.quoted += x.totalInclTax; m.count++;
+      if (q.status === 'accepted' || q.status === 'invoiced') m.won += x.totalInclTax;
+    });
+    var maxM = Math.max.apply(null, months.map(function (m) { return m.quoted; }).concat([1]));
+    var byClient = {};
+    all.forEach(function (q) {
+      var c = customer(q.customerId);
+      var id = q.customerId || 'none';
+      byClient[id] = byClient[id] || { name: c ? (c.company || c.name) : t('dash.noClient'), quoted: 0, won: 0, count: 0 };
+      var x = quoteTotal(q);
+      byClient[id].quoted += x.totalInclTax; byClient[id].count++;
+      if (q.status === 'accepted' || q.status === 'invoiced') byClient[id].won += x.totalInclTax;
+    });
+    var clients = Object.keys(byClient).map(function (k) { return byClient[k]; }).sort(function (a, b) { return b.quoted - a.quoted; }).slice(0, 6);
+    var maxC = Math.max.apply(null, clients.map(function (c) { return c.quoted; }).concat([1]));
+    function bar(pct, cls) { return '<div class="bar"><span class="' + (cls || '') + '" style="width:' + Math.max(2, Math.round(pct * 100)) + '%"></span></div>'; }
+    var h = '<div class="card tight"><b class="small">' + esc(t('dash.pipeline')) + '</b>' +
+      '<div class="grid2" style="margin-top:10px">' +
+        '<div class="kpi"><div class="lbl">' + esc(t('dash.quoted')) + '</div><div class="val">' + money(agg.quoted) + '</div></div>' +
+        '<div class="kpi"><div class="lbl">' + esc(t('status.accepted')) + '</div><div class="val">' + money(agg.accepted) + '</div></div>' +
+        '<div class="kpi"><div class="lbl">' + esc(t('status.invoiced')) + '</div><div class="val">' + money(agg.invoiced) + '</div></div>' +
+        '<div class="kpi"><div class="lbl">' + esc(t('dash.waiting')) + '</div><div class="val">' + money(agg.waiting) + '</div></div>' +
+      '</div>' +
+      '<div class="small" style="margin-top:10px;color:#2fb37a;font-weight:650">' + esc(t('dash.profit') + ' ') + money(agg.profit) + '</div></div>' +
+      '<div class="card tight"><b class="small">' + esc(t('dash.byMonth')) + '</b>' +
+      months.map(function (m) {
+        return '<div style="margin-top:10px"><div class="row between"><span class="tiny muted">' + esc(m.label) + ' · ' + m.count + '</span><span class="tiny"><b>' + money(m.quoted) + '</b></span></div>' +
+          bar(m.quoted / maxM, '') + '<div class="tiny muted" style="margin-top:2px">' + esc(t('status.accepted') + ' + ' + t('status.invoiced') + ' : ') + money(m.won) + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="card tight"><b class="small">' + esc(t('dash.byClient')) + '</b>' +
+      (clients.length ? clients.map(function (c) {
+        return '<div style="margin-top:10px"><div class="row between"><span class="tiny">' + esc(c.name) + '</span><span class="tiny"><b>' + money(c.quoted) + '</b></span></div>' +
+          bar(c.quoted / maxC, 'won') + '<div class="tiny muted" style="margin-top:2px">' + c.count + ' ' + esc(t('nav.quotes').toLowerCase()) + ' · ' + esc(t('status.accepted') + ' : ') + money(c.won) + '</div></div>';
+      }).join('') : '<div class="empty">' + esc(t('dash.empty')) + '</div>') + '</div>' +
+      '<div class="tiny muted" style="text-align:center;padding:6px 0 26px">' + esc(t('dash.note')) + '</div>';
+    view.innerHTML = h;
+  }
+
+  /* ================= ASSISTANT DE DEVIS (règles locales) ================= */
+  var ASSIST_RULES = [
+    { t: ['salle de bain', 'salle de bains', 'حمام', 'bathroom', 'douche', 'دوش'], trades: ['waterproof', 'tiling', 'plumbing', 'kitchen'] },
+    { t: ['carrelage', 'carreaux', 'زليج', 'tiling', 'faïence', 'faience'], trades: ['tiling'] },
+    { t: ['étanchéité', 'etancheite', 'عزل', 'waterproof'], trades: ['waterproof'] },
+    { t: ['peinture', 'peindre', 'صباغة', 'painting', 'enduit'], trades: ['painting'] },
+    { t: ['plomberie', 'tuyau', 'robinet', 'صنبور', 'plumbing', 'chauffe-eau', 'wc', 'lavabo'], trades: ['plumbing'] },
+    { t: ['électricité', 'electricite', 'prise', 'كهرباء', 'electrical', 'tableau', 'lumière'], trades: ['electrical'] },
+    { t: ['plafond', 'جيبس', 'placo', 'plaster', 'faux plafond'], trades: ['plaster'] },
+    { t: ['cuisine', 'مطبخ', 'kitchen', 'plan de travail'], trades: ['kitchen'] },
+    { t: ['toiture', 'سقف', 'couverture', 'roofing', 'tuiles'], trades: ['roofing'] },
+    { t: ['clim', 'تكييف', 'climatisation', 'chauffage', 'hvac'], trades: ['hvac'] },
+    { t: ['menuiserie', 'bois', 'باب', 'carpentry', 'placard', 'parquet'], trades: ['carpentry'] },
+    { t: ['aluminium', 'alu', 'fenêtre', 'fenetre', 'نافذة', 'baie'], trades: ['alu'] },
+    { t: ['nettoyage', 'تنظيف', 'cleaning'], trades: ['cleaning'] },
+    { t: ['jardin', 'حديقة', 'gazon', 'landscaping'], trades: ['landscaping'] },
+    { t: ['soudure', 'حديد', 'fer', 'welding', 'portail', 'garde-corps'], trades: ['welding'] },
+    { t: ['démolition', 'demolition', 'هدم', 'rénovation', 'renovation'], trades: ['renovation', 'masonry'] }
+  ];
+  function norm(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[éèêë]/g, 'e').replace(/[àâä]/g, 'a').replace(/[îï]/g, 'i').replace(/[ôö]/g, 'o').replace(/[ùûü]/g, 'u').replace(/ç/g, 'c');
+  }
+  function assistantPropose(text) {
+    var t0 = norm(text);
+    if (!t0.trim()) return { lines: [], trades: [], area: 0 };
+    var area = 0;
+    var am = t0.match(/(\d+(?:[.,]\d+)?)\s*(m2|m²|م2|م²)/);
+    if (am) area = Number(String(am[1]).replace(',', '.'));
+    var trades = [];
+    ASSIST_RULES.forEach(function (r) {
+      var hit = r.t.some(function (w) { return t0.indexOf(norm(w)) >= 0; });
+      if (hit) r.trades.forEach(function (tr) { if (trades.indexOf(tr) < 0) trades.push(tr); });
+    });
+    var lines = [];
+    trades.forEach(function (tr) {
+      var items = (S.prices || []).filter(function (it) { return it.trade === tr; });
+      if (!items.length) return;
+      var scored = items.map(function (it) {
+        var nm = norm(itemName(it, 'fr') + ' ' + (it.name && it.name.ar || ''));
+        var score = 0;
+        var words = nm.split(/[^a-z0-9\u0600-\u06FF]+/).filter(function (w) { return w.length > 3; });
+        words.forEach(function (w) { if (t0.indexOf(w) >= 0) score += 2; });
+        return { it: it, score: score };
+      }).sort(function (a, b) { return b.score - a.score; });
+      var best = scored.filter(function (x) { return x.score > 0; });
+      var keep = best.length ? best : scored;
+      keep.slice(0, 2).forEach(function (x) {
+        var it = x.it;
+        var qty = 1;
+        if (area > 0 && (it.unit === 'm2')) qty = area;
+        else if (area > 0 && it.unit === 'ml') qty = Math.max(1, Math.round(Math.sqrt(area) * 4));
+        lines.push({ itemId: it.id, desc: itemName(it, 'fr'), ar: it.name && it.name.ar || '', unit: it.unit, qty: qty, mat: it.mat, lab: it.lab, trade: tr, why: tradeName(tr) });
+      });
+    });
+    return { lines: lines.slice(0, 10), trades: trades, area: area };
+  }
+  var assistState = { text: '', lines: [] };
+  function viewAssist() {
+    setTabs('settings');
+    var target = calcTarget();
+    setTop({ title: t('asst.title'), sub: target ? target.number : '', back: true });
+    var h = '<div class="card"><div class="small muted" style="margin-bottom:8px">' + esc(t('asst.lead')) + '</div>' +
+      '<textarea class="inp" id="asstText" rows="3" placeholder="' + esc(t('asst.ph')) + '">' + esc(assistState.text) + '</textarea>' +
+      '<button class="btn full" style="margin-top:10px" data-act="asstRun">' + esc(t('asst.run')) + '</button>' +
+      '<div class="tiny muted" style="margin-top:8px">' + esc(t('asst.local')) + '</div></div>';
+    if (assistState.lines.length) {
+      h += '<div class="card tight"><b class="small">' + esc(t('asst.proposed')) + '</b>' +
+        (assistState.area ? '<div class="tiny muted" style="margin-top:4px">' + esc(t('asst.areaFound') + ' ' + num(assistState.area) + ' m²') + '</div>' : '') + '</div>';
+      assistState.lines.forEach(function (l, i) {
+        h += '<div class="item" style="align-items:flex-start"><div class="av">' + (i + 1) + '</div><div class="grow">' +
+          '<div class="t" dir="auto" style="white-space:normal">' + esc(l.desc) + '</div>' +
+          '<div class="s">' + esc(l.why + ' · ' + t('unit.' + l.unit) + ' · ' + t('lib.mat') + ' ' + C.money(l.mat, lang(), 'MAD') + ' · ' + t('lib.lab') + ' ' + C.money(l.lab, lang(), 'MAD')) + '</div>' +
+          '<div class="row" style="margin-top:7px;gap:8px;align-items:center">' +
+            '<input class="inp" style="width:84px" inputmode="decimal" data-asst-qty="' + i + '" value="' + esc(l.qty) + '">' +
+            '<span class="tiny muted">' + esc(t('quotes.qty')) + '</span><span class="grow"></span>' +
+            '<button class="iconbtn ghost" data-act="asstDrop" data-i="' + i + '" aria-label="' + esc(t('common.delete')) + '">' + ic('x', 17) + '</button>' +
+          '</div></div></div>';
+      });
+      h += '<button class="btn full" data-act="asstAdd" style="margin-top:10px">' + ic('plus', 17) + ' ' + esc(t('asst.add') + (target ? ' ' + target.number : '')) + '</button>' +
+        '<div class="tiny muted" style="text-align:center;padding:8px 0 4px">' + esc(t('asst.youDecide')) + '</div>';
+    } else {
+      h += '<div class="empty">' + esc(t('asst.empty')) + '</div>';
+    }
+    h += '<div class="tiny muted" style="text-align:center;padding:6px 0 26px">' + esc(t('asst.note')) + '</div>';
+    view.innerHTML = h;
+    view.querySelectorAll('[data-asst-qty]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var i = Number(inp.getAttribute('data-asst-qty'));
+        if (assistState.lines[i]) assistState.lines[i].qty = inp.value === '' ? '' : Number(inp.value);
+      });
+    });
+  }
+  ACT.asstRun = function () {
+    var el = $('asstText');
+    assistState.text = el ? el.value : '';
+    var r = assistantPropose(assistState.text);
+    assistState.lines = r.lines;
+    assistState.area = r.area;
+    viewAssist();
+    if (!r.lines.length) toast(t('asst.none'));
+  };
+  ACT.asstDrop = function (b) {
+    var i = Number(b.getAttribute('data-i'));
+    assistState.lines.splice(i, 1);
+    viewAssist();
+  };
+  ACT.asstAdd = function () {
+    var target = calcTarget();
+    if (!target) return toast(t('calc.noQuote'));
+    var sec = target.sections[0];
+    assistState.lines.forEach(function (l) {
+      var line = emptyLine();
+      line.desc = l.desc; line.unit = l.unit; line.qty = Number(l.qty) || 0;
+      line.matUnit = Number(l.mat) || 0; line.labUnit = Number(l.lab) || 0;
+      line.descByLang = { fr: l.desc, ar: l.ar || l.desc, en: l.desc };
+      var idx = sec.items.map(function (x) { return !x.desc && !x.matUnit && !x.labUnit; }).indexOf(true);
+      if (idx >= 0) sec.items[idx] = line; else sec.items.push(line);
+    });
+    logVersion(target, 'lines'); save();
+    assistState.lines = [];
+    toast(t('asst.added'));
+    go('#/quote/' + target.id);
+  };
+
+  /* ================= CALCULATEURS DE CHANTIER ================= */
+  var calcKind = 'surface';
+  var calcState = {
+    surface: { l: 4, w: 3, waste: 10 },
+    paint: { area: 40, coats: 2, cov: 10, pot: 15 },
+    tiles: { area: 12, cl: 60, cw: 60, waste: 10, box: 4 },
+    concrete: { l: 4, w: 3, t: 12, dose: 350, steel: 80 },
+    labour: { area: 40, perDay: 10, rate: 300 }
+  };
+  function calcTarget() {
+    var m = (location.hash || '').match(/#\/calc\/(.+)$/);
+    if (m) return quote(m[1]);
+    return (S.quotes && S.quotes[0]) || null;
+  }
+  function calcResult(kind) {
+    var c = calcState[kind];
+    if (kind === 'surface') return window.DPTools.surface(c.l, c.w, c.waste);
+    if (kind === 'paint') return window.DPTools.paint(c.area, c.coats, c.cov, c.pot);
+    if (kind === 'tiles') return window.DPTools.tiles(c.area, c.cl, c.cw, c.waste, c.box);
+    if (kind === 'concrete') return window.DPTools.concrete(c.l, c.w, c.t, c.dose, c.steel);
+    return window.DPTools.labour(c.area, c.perDay, c.rate);
+  }
+  function calcFields(kind) {
+    function f(k, label, ph, step) {
+      return '<label class="field"><span>' + esc(label) + '</span><input class="inp" inputmode="decimal" data-calc="' + k + '" data-kind="' + kind + '" value="' + esc(calcState[kind][k]) + '" placeholder="' + esc(ph || '') + '"></label>';
+    }
+    if (kind === 'surface') return '<div class="grid2">' + f('l', t('calc.length'), '4') + f('w', t('calc.width'), '3') + '</div>' + f('waste', t('calc.waste'), '10');
+    if (kind === 'paint') return '<div class="grid2">' + f('area', t('calc.area'), '40') + f('coats', t('calc.coats'), '2') + '</div>' + '<div class="grid2">' + f('cov', t('calc.coverage'), '10') + f('pot', t('calc.pot'), '15') + '</div>';
+    if (kind === 'tiles') return '<div class="grid2">' + f('area', t('calc.area'), '12') + f('waste', t('calc.waste'), '10') + '</div>' +
+      '<div class="grid2">' + f('cl', t('calc.tileL'), '60') + f('cw', t('calc.tileW'), '60') + '</div>' + f('box', t('calc.perBox'), '4');
+    if (kind === 'concrete') return '<div class="grid2">' + f('l', t('calc.length'), '4') + f('w', t('calc.width'), '3') + '</div>' +
+      '<div class="grid2">' + f('t', t('calc.thick'), '12') + f('dose', t('calc.dose'), '350') + '</div>' + f('steel', t('calc.steel'), '80');
+    return '<div class="grid2">' + f('area', t('calc.area'), '40') + f('perDay', t('calc.perDay'), '10') + '</div>' + f('rate', t('calc.rate'), '300');
+  }
+  function calcRows(kind) {
+    var r = calcResult(kind), out = [];
+    var m2 = function (v) { return num(v) + ' m²'; };
+    if (kind === 'surface') out = [[t('calc.net'), m2(r.net)], [t('calc.waste'), m2(r.waste)], [t('calc.gross'), m2(r.gross)]];
+    else if (kind === 'paint') out = [[t('calc.litres'), num(r.litres, 1) + ' L'], [t('calc.pots'), r.pots + ' × ' + r.potLitres + ' L']];
+    else if (kind === 'tiles') out = [[t('calc.tilesNet'), num(r.tilesNet)], [t('calc.tilesGross'), num(r.tilesGross)], [t('calc.boxes'), num(r.boxes)], [t('calc.gross'), m2(r.areaGross)]];
+    else if (kind === 'concrete') out = [[t('calc.volume'), num(r.volume, 3) + ' m³'], [t('calc.cement'), r.cementBags + ' × 50 kg'], [t('calc.sand'), num(r.sandM3) + ' m³'], [t('calc.gravel'), num(r.gravelM3) + ' m³'], [t('calc.steelQty'), num(r.steelKg) + ' kg']];
+    else out = [[t('calc.days'), num(r.days, 1) + ' ' + t('calc.daysU')], [t('calc.cost'), money(r.cost)]];
+    return out;
+  }
+  function calcRowsHTML(kind) {
+    return calcRows(kind).map(function (row) {
+      return '<div class="tr"><span>' + esc(row[0]) + '</span><span><b>' + row[1] + '</b></span></div>';
+    }).join('');
+  }
+  function viewCalc() {
+    setTabs('settings');
+    var target = calcTarget();
+    setTop({ title: t('calc.title'), sub: target ? target.number : '', back: true });
+    var kinds = [['surface', t('calc.surface')], ['paint', t('calc.paint')], ['tiles', t('calc.tiles')], ['concrete', t('calc.concrete')], ['labour', t('calc.labour')]];
+    view.innerHTML =
+      '<div class="chips">' + kinds.map(function (k) {
+        return '<button data-act="calcKind" data-k="' + k[0] + '" class="' + (calcKind === k[0] ? 'on' : '') + '">' + esc(k[1]) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="card">' + calcFields(calcKind) + '</div>' +
+      '<div class="totals" id="calcOut">' + calcRowsHTML(calcKind) + '</div>' +
+      '<button class="btn full" style="margin-top:12px" data-act="calcToQuote">' + ic('plus', 17) + ' ' + esc(target ? t('calc.toQuote') + ' ' + target.number : t('calc.noQuote')) + '</button>' +
+      '<div class="tiny muted" style="text-align:center;padding:10px 0 26px">' + esc(t('calc.note')) + '</div>';
+    view.querySelectorAll('[data-calc]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var k = inp.getAttribute('data-calc'), kind = inp.getAttribute('data-kind');
+        calcState[kind][k] = inp.value === '' ? '' : Number(inp.value);
+        var box = $('calcOut');
+        if (box) box.innerHTML = calcRowsHTML(kind);
+      });
+    });
+  }
+  ACT.calcKind = function (b) { calcKind = b.getAttribute('data-k'); viewCalc(); };
+  ACT.calcToQuote = function () {
+    var target = calcTarget();
+    if (!target) return toast(t('calc.noQuote'));
+    var L = target.lang || 'fr';
+    var r = calcResult(calcKind);
+    var line = emptyLine();
+    var desc = '';
+    if (calcKind === 'surface') { line.qty = r.gross; line.unit = 'm2'; desc = t('calc.surface') + ' ' + num(calcState.surface.l) + '×' + num(calcState.surface.w) + ' m'; }
+    else if (calcKind === 'paint') { line.qty = r.litres; line.unit = 'l'; desc = t('calc.paint') + ' ' + num(r.pots) + ' × ' + r.potLitres + ' L'; }
+    else if (calcKind === 'tiles') { line.qty = r.boxes; line.unit = 'u'; desc = t('calc.tiles') + ' ' + calcState.tiles.cl + '×' + calcState.tiles.cw + ' cm — ' + num(r.tilesGross) + ' ' + t('calc.tilesU'); }
+    else if (calcKind === 'concrete') { line.qty = r.volume; line.unit = 'm3'; desc = t('calc.concrete') + ' ' + num(r.volume, 2) + ' m³'; }
+    else { line.qty = r.days; line.unit = 'day'; line.labUnit = Number(calcState.labour.rate) || 0; desc = t('calc.labour') + ' ' + num(calcState.labour.area) + ' m²'; }
+    line.desc = desc;
+    var sec = target.sections[0];
+    var idx = sec.items.map(function (x) { return !x.desc && !x.matUnit && !x.labUnit; }).indexOf(true);
+    if (idx >= 0) sec.items[idx] = line; else sec.items.push(line);
+    logVersion(target, 'lines'); save();
+    toast(t('calc.added'));
+    go('#/quote/' + target.id);
+  };
+
   /* ================= MODÈLES & HISTORIQUE ================= */
   function applyProfTemplate(q, ptId) {
     var pt = D.profTemplates.filter(function (x) { return x.id === ptId; })[0];
@@ -1233,6 +1524,9 @@
           '<label class="field" style="margin:0"><span>' + esc(t('settings.currency')) + '</span><select class="inp" data-st="currency">' +
             D.currencies.map(function (x) { return '<option value="' + x + '"' + (co.currency === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
         '</div></div>' +
+      '<div class="card tight"><div class="row between"><b class="small">' + esc(t('calc.title')) + '</b>' +
+        '<button class="small" style="color:var(--blue);font-weight:600" data-go="#/calc">' + esc(t('calc.open')) + '</button></div>' +
+        '<div class="small muted" style="margin-top:6px">' + esc(t('calc.sub')) + '</div></div>' +
       '<div class="card tight"><div class="row between"><b class="small">' + esc(t('lib.title')) + '</b>' +
         '<button class="small" style="color:var(--blue);font-weight:600" data-go="#/prices">' + esc(t('common.edit')) + '</button></div>' +
         '<div class="small muted" style="margin-top:6px">' + esc((S.prices || []).length + ' ' + t('lib.items') + ' · ' + tradesAll().length + ' ' + t('lib.trades')) + '</div></div>' +
@@ -1398,6 +1692,9 @@
     if (h === '#/forgot') return viewForgot();
     if (!S.account || S.locked) { viewAuth(); return; }
     if (h === '#/prices') return viewPrices();
+    if (h.indexOf('#/calc') === 0) return viewCalc();
+    if (h.indexOf('#/assist') === 0) return viewAssist();
+    if (h === '#/dash') return viewDash();
     if (!S.company && h.indexOf('#/company') !== 0) { viewCompany(); return; }
     if (h.indexOf('#/quote/') === 0) { viewQuote(h.slice(8)); return; }
     if (h === '#/quotes') return viewQuotes();
