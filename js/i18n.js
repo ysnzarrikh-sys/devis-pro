@@ -113,7 +113,7 @@
     "unit.pc": "pièce", "unit.l": "litre", "unit.sac": "sac", "unit.m": "m",
 
     "cat.prep": "Préparation", "cat.demo": "Démolition", "cat.struct": "Gros œuvre",
-    "cat.plumb": "Plomberie", "cat.elec": "Électricité", "cat.finish": "Finitions",
+    "cat.plumb": "Plomberie", "cat.elec": "Électricité", "cat.cctv": "Vidéosurveillance", "cat.it": "Informatique & Réseau", "cat.finish": "Finitions",
     "cat.paint": "Peinture", "cat.clean": "Nettoyage final", "cat.other": "Autre",
 
     "tpl.modern": "Moderne minimal", "tpl.premium": "Premium construction",
@@ -233,7 +233,7 @@
     "unit.pc": "قطعة", "unit.l": "لتر", "unit.sac": "كيس", "unit.m": "م",
 
     "cat.prep": "التحضير", "cat.demo": "الهدم", "cat.struct": "الأشغال الكبرى",
-    "cat.plumb": "الصنابير والصرف", "cat.elec": "الكهرباء", "cat.finish": "التشطيبات",
+    "cat.plumb": "الصنابير والصرف", "cat.elec": "الكهرباء", "cat.cctv": "كاميرات المراقبة", "cat.it": "المعلوميات والشبكات", "cat.finish": "التشطيبات",
     "cat.paint": "الصباغة", "cat.clean": "التنظيف النهائي", "cat.other": "أخرى",
 
     "tpl.modern": "عصري بسيط", "tpl.premium": "بناء فاخر",
@@ -352,7 +352,7 @@
     "unit.pc": "piece", "unit.l": "litre", "unit.sac": "bag", "unit.m": "m",
 
     "cat.prep": "Preparation", "cat.demo": "Demolition", "cat.struct": "Structural works",
-    "cat.plumb": "Plumbing", "cat.elec": "Electrical", "cat.finish": "Finishing",
+    "cat.plumb": "Plumbing", "cat.elec": "Electrical", "cat.cctv": "CCTV", "cat.it": "IT & networking", "cat.finish": "Finishing",
     "cat.paint": "Painting", "cat.clean": "Final cleaning", "cat.other": "Other",
 
     "tpl.modern": "Modern minimal", "tpl.premium": "Premium construction",
@@ -384,7 +384,7 @@
       "lib.title": "Bibliothèque de prix", "lib.items": "articles", "lib.trades": "métiers",
       "lib.search": "Chercher un article", "lib.mat": "Mat.", "lib.lab": "MO", "lib.cat": "Catégorie",
       "lib.trade": "Métier", "lib.nameFr": "Nom (français)", "lib.nameAr": "Nom (arabe)", "lib.nameEn": "Nom (anglais)",
-      "lib.newItem": "Nouvel article", "lib.editItem": "Modifier l'article", "lib.newTrade": "Nouveau métier",
+      "lib.newItem": "Nouvel article", "lib.editItem": "Modifier l'article", "lib.newTrade": "Nouveau métier", "lib.newCat": "Nouvelle catégorie", "lib.tradeAdded": "Métier ajouté", "lib.catAdded": "Catégorie ajoutée",
       "lib.pick": "Bibliothèque", "lib.added": "Article ajouté au devis",
       "lib.empty": "Aucun article. Ajoutez le vôtre avec +.",
       "lib.note": "Prix indicatifs Casablanca, décembre 2026, en DH HT. Corrigez-les avec vos prix fournisseur.",
@@ -479,7 +479,7 @@
       "lib.title": "خزانة الأثمنة", "lib.items": "مقالات", "lib.trades": "مهن",
       "lib.search": "قلب على مقال", "lib.mat": "المواد", "lib.lab": "اليد العاملة", "lib.cat": "الصنف",
       "lib.trade": "المهنة", "lib.nameFr": "الاسم (فرنسية)", "lib.nameAr": "الاسم (عربية)", "lib.nameEn": "الاسم (إنجليزية)",
-      "lib.newItem": "مقال جديد", "lib.editItem": "تعديل المقال", "lib.newTrade": "مهنة جديدة",
+      "lib.newItem": "مقال جديد", "lib.editItem": "تعديل المقال", "lib.newTrade": "مهنة جديدة", "lib.newCat": "صنف جديد", "lib.tradeAdded": "المهنة تزادت", "lib.catAdded": "الصنف تزاد",
       "lib.pick": "الخزانة", "lib.added": "المقال تزاد فالديفي",
       "lib.empty": "ما كاين حتى مقال. زيد ديالك بـ +.",
       "lib.note": "أثمنة إرشادية للدار البيضاء، دجنبر 2026، بالدرهم بلا TVA. صححهم بأثمنة المورد ديالك.",
@@ -574,7 +574,7 @@
       "lib.title": "Price library", "lib.items": "items", "lib.trades": "trades",
       "lib.search": "Search an item", "lib.mat": "Mat.", "lib.lab": "Lab.", "lib.cat": "Category",
       "lib.trade": "Trade", "lib.nameFr": "Name (French)", "lib.nameAr": "Name (Arabic)", "lib.nameEn": "Name (English)",
-      "lib.newItem": "New item", "lib.editItem": "Edit item", "lib.newTrade": "New trade",
+      "lib.newItem": "New item", "lib.editItem": "Edit item", "lib.newTrade": "New trade", "lib.newCat": "New category", "lib.tradeAdded": "Trade added", "lib.catAdded": "Category added",
       "lib.pick": "Library", "lib.added": "Item added to the quote",
       "lib.empty": "No items yet. Add yours with +.",
       "lib.note": "Indicative Casablanca prices, December 2026, in MAD excl. VAT. Correct them with your supplier prices.",
