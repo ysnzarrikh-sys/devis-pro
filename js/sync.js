@@ -1,0 +1,326 @@
+/* DEVIS PRO — phase 2 : comptes et synchronisation entre appareils (Supabase)
+   Aucune dépendance. Le local reste la source de vérité quand on est hors ligne :
+   l'application écrit toujours dans le stockage du téléphone, et pousse au serveur
+   quand un compte est connecté et le réseau disponible. */
+(function (root) {
+  'use strict';
+
+  var CFG = {
+    url: 'https://rhwxkkilxdopjmvwyhaf.supabase.co',
+    key: 'sb_publishable_ARD5mfY6Uv5Kc6i3fnnthg_gxqJcmbK'
+  };
+  var SESS = 'devispro.session.v1';
+  var META = 'devispro.syncmeta.v1';
+  var COLL = ['customers', 'quotes'];
+  var DOC_KEY = 'state';
+
+  var st = { status: 'off', at: 0, error: '', busy: false };
+  var subs = [];
+  var onApply = null;
+  var timer = null;
+
+  /* ---------- petit stockage ---------- */
+  function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function write(k, v) {
+    try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch (e) {}
+  }
+
+  /* ---------- état observable par l'interface ---------- */
+  function setStatus(s, err) {
+    st.status = s;
+    st.error = err ? String(err.message || err) : '';
+    if (s === 'ok') st.at = Date.now();
+    subs.forEach(function (f) { try { f(st); } catch (e) {} });
+  }
+  function status() { return st; }
+  function subscribe(fn) { subs.push(fn); }
+  function applyHook(fn) { onApply = fn; }
+
+  /* ---------- session ---------- */
+  function session() { return read(SESS); }
+  function signedIn() { var s = session(); return !!(s && s.access_token && s.user); }
+  function email() { var s = session(); return (s && s.user && s.user.email) || ''; }
+  function userId() { var s = session(); return (s && s.user && s.user.id) || ''; }
+  function name() { var s = session(); return (s && s.user && s.user.user_metadata && s.user.user_metadata.name) || ''; }
+
+  function storeSession(b) {
+    write(SESS, {
+      access_token: b.access_token,
+      refresh_token: b.refresh_token,
+      expires_at: Date.now() + ((b.expires_in || 3600) * 1000),
+      user: b.user
+    });
+  }
+  function signOut() {
+    var s = session();
+    write(SESS, null);
+    write(META, null);
+    setStatus('off');
+    if (s && s.access_token) {
+      fetch(CFG.url + '/auth/v1/logout', {
+        method: 'POST',
+        headers: { 'apikey': CFG.key, 'Authorization': 'Bearer ' + s.access_token }
+      }).catch(function () {});
+    }
+  }
+
+  function post(path, body) {
+    return fetch(CFG.url + path, {
+      method: 'POST',
+      headers: { 'apikey': CFG.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = {};
+        try { j = t ? JSON.parse(t) : {}; } catch (e) {}
+        return { ok: r.ok, status: r.status, body: j };
+      });
+    });
+  }
+
+  function errText(res) {
+    var b = res.body || {};
+    var m = b.msg || b.error_description || b.message || b.error || '';
+    if (res.status === 400 && /already|exists/i.test(String(m))) return 'exists';
+    if (res.status === 400 || res.status === 401) return 'bad';
+    if (res.status === 429) return 'limit';
+    return m ? String(m) : 'net';
+  }
+
+  function signUp(mail, pass, who) {
+    return post('/auth/v1/signup', { email: mail, password: pass, data: { name: who || '' } })
+      .then(function (res) {
+        if (!res.ok) return { ok: false, code: errText(res) };
+        var b = res.body || {};
+        if (!b.access_token) return { ok: false, code: 'confirm' };
+        storeSession(b);
+        return { ok: true };
+      });
+  }
+
+  function signIn(mail, pass) {
+    return post('/auth/v1/token?grant_type=password', { email: mail, password: pass })
+      .then(function (res) {
+        if (!res.ok) return { ok: false, code: errText(res) };
+        storeSession(res.body);
+        return { ok: true };
+      });
+  }
+
+  /* jeton valide, rafraîchi si besoin */
+  function token() {
+    var s = session();
+    if (!s || !s.access_token) return Promise.resolve(null);
+    if (s.expires_at && s.expires_at - 60000 > Date.now()) return Promise.resolve(s.access_token);
+    if (!s.refresh_token) { write(SESS, null); return Promise.resolve(null); }
+    return post('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh_token })
+      .then(function (res) {
+        if (!res.ok) { write(SESS, null); setStatus('off'); return null; }
+        storeSession(res.body);
+        return res.body.access_token;
+      });
+  }
+
+  function rest(path, opts) {
+    opts = opts || {};
+    return token().then(function (tok) {
+      if (!tok) { var e = new Error('no-session'); e.code = 'no-session'; throw e; }
+      var h = { 'apikey': CFG.key, 'Authorization': 'Bearer ' + tok };
+      if (opts.body) h['Content-Type'] = 'application/json';
+      if (opts.prefer) h['Prefer'] = opts.prefer;
+      return fetch(CFG.url + '/rest/v1/' + path, {
+        method: opts.method || 'GET',
+        headers: h,
+        body: opts.body ? JSON.stringify(opts.body) : undefined
+      }).then(function (r) {
+        return r.text().then(function (t) {
+          if (!r.ok) { var e = new Error('rest-' + r.status); e.code = r.status; e.detail = t; throw e; }
+          return t ? JSON.parse(t) : null;
+        });
+      });
+    });
+  }
+
+  function pull() {
+    return rest('docs?select=data&key=eq.' + DOC_KEY).then(function (rows) {
+      return (rows && rows[0] && rows[0].data) || null;
+    });
+  }
+  function push(payload) {
+    return rest('docs?on_conflict=user_id,key', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: [{ key: DOC_KEY, data: payload, updated_at: new Date().toISOString() }]
+    });
+  }
+
+  /* ---------- horodatage local (détecte ce qui a changé depuis la dernière synchro) ---------- */
+  function meta() { return read(META) || { recs: {}, ids: {}, at: {} }; }
+
+  function stamp(state) {
+    var m = meta();
+    var now = Date.now();
+    COLL.forEach(function (c) {
+      m.recs[c] = m.recs[c] || {};
+      var seen = {};
+      (state[c] || []).forEach(function (rec) {
+        if (!rec || !rec.id) return;
+        seen[rec.id] = 1;
+        var sig = JSON.stringify(rec, function (k, v) { return k === 'u' ? undefined : v; });
+        if (!rec.u || m.recs[c][rec.id] !== sig) { rec.u = now; m.recs[c][rec.id] = sig; }
+      });
+      state.del = state.del || {};
+      state.del[c] = state.del[c] || {};
+      ((m.ids && m.ids[c]) || []).forEach(function (id) {
+        if (!seen[id] && !state.del[c][id]) state.del[c][id] = now;
+      });
+      m.ids[c] = Object.keys(seen);
+      Object.keys(state.del[c]).forEach(function (id) { if (seen[id]) delete state.del[c][id]; });
+    });
+    var coSig = JSON.stringify(state.company || null);
+    if (!state.company) { m.at.company = 0; m.at.companySig = coSig; }
+    else if (!m.at.company || m.at.companySig !== coSig) { m.at.company = now; m.at.companySig = coSig; }
+    write(META, m);
+    return {
+      company: state.company || null,
+      companyAt: m.at.company || 0,
+      customers: state.customers || [],
+      quotes: state.quotes || [],
+      del: state.del || {}
+    };
+  }
+
+  /* ---------- fusion ---------- */
+  function mergeColl(localItems, localDel, remoteItems, remoteDel) {
+    var byId = {}, order = [];
+    (localItems || []).forEach(function (x) { if (x && x.id) { byId[x.id] = x; order.push(x.id); } });
+    (remoteItems || []).forEach(function (x) {
+      if (!x || !x.id) return;
+      var o = byId[x.id];
+      if (!o) { byId[x.id] = x; order.push(x.id); return; }
+      if ((x.u || 0) > (o.u || 0)) byId[x.id] = x;
+    });
+    var dels = {};
+    [localDel || {}, remoteDel || {}].forEach(function (d) {
+      Object.keys(d || {}).forEach(function (k) { dels[k] = Math.max(dels[k] || 0, d[k] || 0); });
+    });
+    Object.keys(dels).forEach(function (k) {
+      var rec = byId[k];
+      if (!rec) return;
+      if ((rec.u || 0) > dels[k]) delete dels[k];
+      else { delete byId[k]; order = order.filter(function (x) { return x !== k; }); }
+    });
+    return {
+      items: order.filter(function (id, i) { return order.indexOf(id) === i; }).map(function (id) { return byId[id]; }),
+      del: dels
+    };
+  }
+
+  function merge(local, remote) {
+    remote = remote || {};
+    var out = {
+      company: local.company,
+      companyAt: local.companyAt,
+      customers: local.customers,
+      quotes: local.quotes,
+      del: local.del || {}
+    };
+    if (remote.companyAt && remote.companyAt > (local.companyAt || 0)) {
+      out.company = remote.company || null;
+      out.companyAt = remote.companyAt;
+    }
+    COLL.forEach(function (c) {
+      var m = mergeColl(local[c], (local.del || {})[c], remote[c], (remote.del || {})[c]);
+      out[c] = m.items;
+      out.del = out.del || {};
+      out.del[c] = m.del;
+    });
+    return out;
+  }
+
+  /* après une fusion : mémoriser l'état reçu pour ne pas le dater à tort au prochain envoi */
+  function absorb(p) {
+    var m = meta();
+    m.recs = m.recs || {}; m.ids = m.ids || {}; m.at = m.at || {};
+    COLL.forEach(function (c) {
+      m.recs[c] = m.recs[c] || {};
+      var seen = [];
+      (p[c] || []).forEach(function (rec) {
+        if (!rec || !rec.id) return;
+        seen.push(rec.id);
+        m.recs[c][rec.id] = JSON.stringify(rec, function (k, v) { return k === 'u' ? undefined : v; });
+      });
+      m.ids[c] = seen;
+    });
+    m.at.companySig = JSON.stringify(p.company || null);
+    m.at.company = p.companyAt || 0;
+    write(META, m);
+  }
+
+  function applyPayload(state, p) {
+    var out = state;
+    out.company = p.company || null;
+    COLL.forEach(function (c) { out[c] = p[c] || []; });
+    out.del = p.del || {};
+    return out;
+  }
+
+  /* ---------- synchronisation ---------- */
+  function sync(state) {
+    if (!signedIn()) { setStatus('off'); return Promise.resolve(null); }
+    if (st.busy) return Promise.resolve(null);
+    if (root.navigator && root.navigator.onLine === false) { setStatus('offline'); return Promise.resolve(null); }
+    st.busy = true;
+    setStatus('syncing');
+    var before = JSON.stringify([state.company, state.customers, state.quotes]);
+    var local = stamp(state);
+    return pull().then(function (remote) {
+      var merged = merge(local, remote);
+      var out = applyPayload(state, merged);
+      var same = JSON.stringify(merged) === JSON.stringify(remote);
+      absorb(merged);
+      return (same ? Promise.resolve(null) : push(merged)).then(function () {
+        st.busy = false;
+        setStatus('ok');
+        if (onApply) onApply(out, JSON.stringify([out.company, out.customers, out.quotes]) !== before);
+        return out;
+      });
+    }).catch(function (e) {
+      st.busy = false;
+      if (e && e.code === 'no-session') setStatus('off');
+      else setStatus('error', e);
+      return null;
+    });
+  }
+
+  /* pousse après chaque écriture locale, groupé */
+  function schedule(state) {
+    if (!signedIn()) return;
+    clearTimeout(timer);
+    timer = setTimeout(function () { sync(state); }, 1200);
+  }
+
+  function boot(state) {
+    if (!signedIn()) { setStatus('off'); return; }
+    setStatus('idle');
+    sync(state);
+  }
+
+  root.DPSync = {
+    cfg: CFG,
+    signIn: signIn,
+    signUp: signUp,
+    signOut: signOut,
+    signedIn: signedIn,
+    email: email,
+    userId: userId,
+    name: name,
+    status: status,
+    subscribe: subscribe,
+    applyHook: applyHook,
+    sync: sync,
+    schedule: schedule,
+    boot: boot,
+    merge: merge
+  };
+})(typeof window !== 'undefined' ? window : this);
