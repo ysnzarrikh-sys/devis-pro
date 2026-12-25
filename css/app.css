@@ -225,3 +225,8 @@ html[dir="rtl"] select.inp{background-position:left 12px center;padding-right:12
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;padding:9px 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:650;font-size:13px;white-space:nowrap;color:var(--navy)}
 .chips button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+
+/* barres du tableau de bord */
+.bar{height:9px;border-radius:99px;background:#e9eef5;overflow:hidden;margin-top:5px}
+.bar span{display:block;height:100%;border-radius:99px;background:var(--navy)}
+.bar span.won{background:var(--green,#2fb37a)}
