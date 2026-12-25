@@ -108,3 +108,13 @@ Un compte (e-mail + mot de passe) permet de retrouver les mêmes devis, clients 
 **Tableau de bord** (`#/dash`). Ce qui est devisé, accepté, facturé, en attente, refusé, en dirhams TTC, plus le bénéfice des devis acceptés et facturés ; puis par mois sur six mois et par client. Nouveau statut **Facturé** ajouté à la liste des statuts de devis.
 
 **Assistant** (`#/assist`, depuis un devis). On décrit le travail en une phrase ; des règles locales lisent les mots-clés de métier et la surface (« 8 m² »), puis proposent des lignes prises dans la bibliothèque de prix de l'utilisateur, quantités pré-remplies. Il ne calcule aucun prix et n'appelle aucun service : aucune clé d'API n'est nécessaire, rien ne sort du téléphone. L'écran le dit : « L'assistant propose, vous décidez » — chaque ligne peut être retirée ou sa quantité changée avant l'ajout.
+
+## Phase 4 — factures, paiements, WhatsApp, approbation
+
+**Factures.** Un devis accepté devient une facture en un geste, avec sa propre série (`FAC-AAMM-NNN`) et son propre PDF dans les trois langues. Les lignes sont **copiées à la conversion** : modifier le devis ensuite ne change plus la facture, et la facture garde le lien vers son devis. On peut ne facturer qu'une partie des lignes : l'écran de conversion liste les lignes, tout est coché par défaut.
+
+**Paiements.** Sur chaque facture : date, montant, moyen (espèces, virement, chèque, autre). L'écran montre l'encaissé et le reste dû, la pastille passe à « Partielle » puis « Payée ». Le tableau de bord distingue désormais **Facturé** (total des factures), **Encaissé** (somme des paiements) et **Reste dû**.
+
+**WhatsApp.** Un bouton sur le devis et sur la facture ouvre `wa.me` avec le numéro du client (0… devient 212…, les numéros déjà en 212 sont laissés tels quels) et un message prêt dans la langue du document : référence, montant TTC, et la phrase de relance. Aucune API, aucun compte WhatsApp Business, juste un lien.
+
+**Approbation client.** « Approbation » enregistre la date et une note, passe le devis en Accepté et laisse une trace dans l'historique. « Bon d'approbation » produit une page à imprimer ou à envoyer : résumé des lignes, total, acompte, note du client, et deux cadres de signature (client et entreprise) avec la ligne de date.
