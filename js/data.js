@@ -83,7 +83,56 @@
     { trade: 'welding', cat: 'struct', fr: 'Garde-corps métallique (ml posé, peint)', ar: 'درابزين معدني (م.ط مركب ومصبوغ)', en: 'Metal railing (per m, fitted and painted)', unit: 'ml', mat: 380, lab: 220 },
 
     { trade: 'cleaning', cat: 'clean', fr: 'Nettoyage fin de chantier (m²)', ar: 'تنظيف نهاية الورش (م²)', en: 'Post-build cleaning (per m²)', unit: 'm2', mat: 3, lab: 12 },
-    { trade: 'landscaping', cat: 'other', fr: 'Gazon en plaques (m² posé)', ar: 'عشب بالشرائح (م² مركب)', en: 'Turf rolls (per m² fitted)', unit: 'm2', mat: 55, lab: 25 }
+    { trade: 'landscaping', cat: 'other', fr: 'Gazon en plaques (m² posé)', ar: 'عشب بالشرائح (م² مركب)', en: 'Turf rolls (per m² fitted)', unit: 'm2', mat: 55, lab: 25 },
+    /* --- compléments : couverture, cuisine & bain, rénovation, menuiserie alu, soudure, nettoyage, espaces verts --- */
+    { trade: 'roofing', cat: 'struct', fr: 'Charpente bois pour toiture (m²)', ar: 'هيكل خشبي للسقف (م²)', en: 'Timber roof structure (per m²)', unit: 'm2', mat: 145, lab: 110 },
+    { trade: 'roofing', cat: 'struct', fr: 'Couverture tuiles terre cuite (m² posé)', ar: 'تغطية بالقرميد (م² مركب)', en: 'Clay tile roofing (per m² fitted)', unit: 'm2', mat: 95, lab: 85 },
+    { trade: 'roofing', cat: 'struct', fr: 'Bac acier + isolation toiture terrasse (m²)', ar: 'صفيحة فولاذية + عزل السطح (م²)', en: 'Steel deck + terrace insulation (per m²)', unit: 'm2', mat: 175, lab: 95 },
+    { trade: 'roofing', cat: 'prep', fr: 'Dépose ancienne couverture + évacuation (m²)', ar: 'إزالة التغطية القديمة + النقل (م²)', en: 'Strip old roofing + removal (per m²)', unit: 'm2', mat: 0, lab: 60 },
+
+    { trade: 'kitchen', cat: 'finish', fr: 'Meuble bas de cuisine linéaire (ml posé)', ar: 'خزانة سفلية للمطبخ (م.ط مركبة)', en: 'Base kitchen unit (per m fitted)', unit: 'ml', mat: 1450, lab: 220 },
+    { trade: 'kitchen', cat: 'finish', fr: 'Meuble haut de cuisine (ml posé)', ar: 'خزانة علوية للمطبخ (م.ط مركبة)', en: 'Wall kitchen unit (per m fitted)', unit: 'ml', mat: 980, lab: 180 },
+    { trade: 'kitchen', cat: 'finish', fr: 'Plan de travail granit (ml posé)', ar: 'سطح عمل غرانيت (م.ط مركب)', en: 'Granite worktop (per m fitted)', unit: 'ml', mat: 1650, lab: 260 },
+    { trade: 'kitchen', cat: 'finish', fr: 'Crédence carrelage cuisine (m²)', ar: 'زليج بين الخزانات (م²)', en: 'Kitchen splashback tiling (per m²)', unit: 'm2', mat: 110, lab: 90 },
+    { trade: 'kitchen', cat: 'plumb', fr: 'Évier inox 1 bac + robinetterie (posé)', ar: 'حوض إينوكس + صنبور (مركب)', en: 'Stainless sink + tap (fitted)', unit: 'u', mat: 950, lab: 280 },
+    { trade: 'kitchen', cat: 'elec', fr: 'Hotte aspirante 60 cm (fournie posée)', ar: 'شفاط 60 سم (مواد وتركيب)', en: 'Extractor hood 60 cm (supply and fit)', unit: 'u', mat: 1250, lab: 250 },
+
+    { trade: 'renovation', cat: 'demo', fr: 'Démolition complète pièce + évacuation (m²)', ar: 'هدم كامل للغرفة + النقل (م²)', en: 'Full room demolition + removal (per m²)', unit: 'm2', mat: 0, lab: 95 },
+    { trade: 'renovation', cat: 'other', fr: 'Coordination de chantier (forfait semaine)', ar: 'تنسيق الورش (أسبوع)', en: 'Site coordination (per week)', unit: 'forfait', mat: 0, lab: 2400 },
+    { trade: 'renovation', cat: 'clean', fr: 'Nettoyage de fin de chantier (m²)', ar: 'تنظيف آخر الورش (م²)', en: 'End-of-site cleaning (per m²)', unit: 'm2', mat: 4, lab: 14 },
+    { trade: 'renovation', cat: 'other', fr: 'Protection des existants (forfait)', ar: 'حماية الموجود (جزافي)', en: 'Protection of existing finishes (lump sum)', unit: 'forfait', mat: 350, lab: 250 },
+
+    { trade: 'alu', cat: 'finish', fr: 'Fenêtre alu 120x120 avec vitrage (u posée)', ar: 'نافذة ألمنيوم 120x120 بالزجاج (مركبة)', en: 'Aluminium window 120x120 glazed (fitted)', unit: 'u', mat: 1850, lab: 350 },
+    { trade: 'alu', cat: 'finish', fr: 'Baie coulissante alu 240x215 (u posée)', ar: 'باب منزلق ألمنيوم 240x215 (مركب)', en: 'Aluminium sliding door 240x215 (fitted)', unit: 'u', mat: 6200, lab: 900 },
+    { trade: 'alu', cat: 'finish', fr: 'Porte d\'entrée aluminium sécurisée (posée)', ar: 'باب مدخل ألمنيوم مؤمن (مركب)', en: 'Secured aluminium entrance door (fitted)', unit: 'u', mat: 3900, lab: 650 },
+    { trade: 'alu', cat: 'prep', fr: 'Moustiquaire alu (m²)', ar: 'شبكة ضد الحشرات (م²)', en: 'Aluminium insect screen (per m²)', unit: 'm2', mat: 210, lab: 60 },
+
+    { trade: 'carpentry', cat: 'finish', fr: 'Porte intérieure bois avec bâti (u posée)', ar: 'باب داخلي خشبي مع الإطار (مركب)', en: 'Timber interior door with frame (fitted)', unit: 'u', mat: 1250, lab: 400 },
+    { trade: 'carpentry', cat: 'finish', fr: 'Placard sur mesure (ml posé)', ar: 'خزانة على القياس (م.ط مركبة)', en: 'Bespoke wardrobe (per m fitted)', unit: 'ml', mat: 2100, lab: 450 },
+    { trade: 'carpentry', cat: 'finish', fr: 'Parquet flottant 8 mm (m² posé)', ar: 'باركي عائم 8 مم (م² مركب)', en: 'Laminate flooring 8 mm (per m² fitted)', unit: 'm2', mat: 95, lab: 55 },
+
+    { trade: 'welding', cat: 'struct', fr: 'Garde-corps métallique (ml posé et peint)', ar: 'درابزين معدني (م.ط مركب ومصبوغ)', en: 'Metal railing (per m fitted and painted)', unit: 'ml', mat: 480, lab: 320 },
+    { trade: 'welding', cat: 'struct', fr: 'Portail métallique 3 m (forfait posé)', ar: 'بوابة معدنية 3 م (مركبة)', en: 'Metal gate 3 m (fitted, lump sum)', unit: 'forfait', mat: 3800, lab: 900 },
+    { trade: 'welding', cat: 'struct', fr: 'Escalier métallique droit (forfait)', ar: 'درج معدني مستقيم (جزافي)', en: 'Straight metal staircase (lump sum)', unit: 'forfait', mat: 5200, lab: 1800 },
+
+    { trade: 'cleaning', cat: 'clean', fr: 'Nettoyage profond après travaux (m²)', ar: 'تنظيف عميق بعد الأشغال (م²)', en: 'Deep post-works cleaning (per m²)', unit: 'm2', mat: 3, lab: 12 },
+    { trade: 'cleaning', cat: 'clean', fr: 'Lavage moquette / tapis (m²)', ar: 'غسل الزرابي (م²)', en: 'Carpet washing (per m²)', unit: 'm2', mat: 8, lab: 18 },
+    { trade: 'cleaning', cat: 'clean', fr: 'Vitres et façades vitrées (m²)', ar: 'تنظيف الزجاج والواجهات (م²)', en: 'Windows and glazed facades (per m²)', unit: 'm2', mat: 5, lab: 20 },
+
+    { trade: 'landscaping', cat: 'other', fr: 'Gazon en rouleau posé (m²)', ar: 'عشب باللفائف (م²)', en: 'Rolled turf laid (per m²)', unit: 'm2', mat: 45, lab: 25 },
+    { trade: 'landscaping', cat: 'other', fr: 'Arrosage automatique (ml)', ar: 'سقي أوتوماتيكي (م.ط)', en: 'Automatic irrigation (per m)', unit: 'ml', mat: 55, lab: 45 },
+    { trade: 'landscaping', cat: 'other', fr: 'Palmier / arbre 2 m planté', ar: 'نخلة / شجرة 2 م مغروسة', en: 'Palm / tree 2 m planted', unit: 'u', mat: 850, lab: 300 },
+
+    { trade: 'hvac', cat: 'elec', fr: 'Climatiseur split 12000 BTU (fourni posé)', ar: 'مكيف سبليت 12000 BTU (مواد وتركيب)', en: 'Split air conditioner 12000 BTU (supply and fit)', unit: 'u', mat: 4200, lab: 900 },
+    { trade: 'hvac', cat: 'elec', fr: 'Climatiseur split 18000 BTU (fourni posé)', ar: 'مكيف سبليت 18000 BTU (مواد وتركيب)', en: 'Split air conditioner 18000 BTU (supply and fit)', unit: 'u', mat: 5600, lab: 1100 },
+    { trade: 'hvac', cat: 'plumb', fr: 'Radiateur eau chaude 1 000 W (posé)', ar: 'مدفأة ماء ساخن 1000 واط (مركبة)', en: 'Hot water radiator 1000 W (fitted)', unit: 'u', mat: 1450, lab: 450 },
+
+    { trade: 'waterproof', cat: 'prep', fr: 'Étanchéité toiture terrasse (m²)', ar: 'عزل السطح (م²)', en: 'Flat roof waterproofing (per m²)', unit: 'm2', mat: 85, lab: 65 },
+    { trade: 'waterproof', cat: 'prep', fr: 'Isolation thermique sous dalle (m²)', ar: 'عزل حراري تحت البلاطة (م²)', en: 'Thermal insulation under slab (per m²)', unit: 'm2', mat: 60, lab: 40 },
+
+    { trade: 'plumbing', cat: 'plumb', fr: 'Remplacement colonne d\'eau (ml)', ar: 'تبديل عمود الماء (م.ط)', en: 'Water riser replacement (per m)', unit: 'ml', mat: 65, lab: 90 },
+    { trade: 'electrical', cat: 'elec', fr: 'Mise à la terre générale (forfait)', ar: 'التأريث العام (جزافي)', en: 'Main earthing (lump sum)', unit: 'forfait', mat: 650, lab: 900 }
+
   ];
 
   /* ---------- exemples ---------- */
@@ -92,6 +141,102 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
   function id(p, n) { return p + '-' + n + '-' + Math.random().toString(36).slice(2, 7); }
+
+
+  /* Modèles de devis par métier : conditions et note d'introduction, dans les trois langues.
+     Le devis garde sa propre langue de document ; ces textes servent de base modifiable. */
+  D.profTemplates = [
+    { id: 'pt-general', trade: 'renovation', name: { fr: 'Rénovation générale', ar: 'الترميم الشامل', en: 'General renovation' },
+      terms: {
+        fr: 'Prix en dirhams hors taxes. Acompte de 30 % à la commande, solde à la réception des travaux. Délai convenu au démarrage du chantier. Sont exclus : travaux électriques et de plomberie non décrits ci-dessus, autorisations administratives, évacuation des gravats au-delà de la benne prévue. Toute modification du devis fait l\'objet d\'un avenant écrit.',
+        ar: 'الأثمنة بالدرهم بدون TVA. تسبيق 30% عند الطلب، والباقي عند تسليم الأشغال. المدة المتفق عليها كتبدا مع الورش. خارج هاد الديفي: الأشغال الكهربائية والصحية اللي ما مذكورة، الرخص الإدارية، ونقل الأنقاض فوق الحاوية المتفق عليها. كل تبديل كيتدار فيه ملحق مكتوب.',
+        en: 'Prices in dirhams excluding tax. 30% deposit on order, balance on completion. Lead time agreed at site start. Excluded: electrical and plumbing work not described above, administrative permits, rubble removal beyond the agreed skip. Any change is made by written amendment.' },
+      notes: {
+        fr: 'Merci de nous confirmer votre accord par écrit pour lancer la planification du chantier.',
+        ar: 'شكرا تأكد لينا الموافقة كتابيا باش نبداو برمجة الورش.',
+        en: 'Please confirm your approval in writing so we can schedule the site.' } },
+    { id: 'pt-masonry', trade: 'masonry', name: { fr: 'Maçonnerie', ar: 'البناء', en: 'Masonry' },
+      terms: {
+        fr: 'Prix en dirhams hors taxes. Le béton est dosé selon les règles de l\'art ; les essais d\'écrasement éventuels sont à la charge du client. Le délai de séchage avant finitions n\'est pas compris dans le délai de réalisation. Le client fournit l\'eau et l\'électricité de chantier.',
+        ar: 'الأثمنة بالدرهم بدون TVA. الخرسانة بالجرعة التقنية المعتمدة؛ اختبارات الضغط على حساب الزبون. مدة التجفيف قبل التشطيبات ما داخلة فمدة الإنجاز. الزبون كيوفر الماء والكهرباء فالورش.',
+        en: 'Prices in dirhams excluding tax. Concrete is batched to standard practice; any crush tests are at the client\'s cost. Curing time before finishes is not included in the completion period. The client provides water and site power.' },
+      notes: {
+        fr: 'Le métré a été établi sur la base des plans fournis ; toute différence sur site sera reprise par avenant.',
+        ar: 'القياس تدار على أساس التصاميم اللي تعطاو؛ أي فرق فالورش كيتصلح بملحق.',
+        en: 'Quantities are based on the drawings provided; any site difference is handled by amendment.' } },
+    { id: 'pt-plumbing', trade: 'plumbing', name: { fr: 'Plomberie & sanitaire', ar: 'الصنابير والصرف', en: 'Plumbing & sanitary' },
+      terms: {
+        fr: 'Prix en dirhams hors taxes. Les appareils sanitaires sont garantis par leur fabricant, la pose par nous pendant 12 mois. Essais d\'étanchéité réalisés devant le client avant fermeture des murs. La démolition des existants est incluse uniquement si elle est décrite ci-dessus.',
+        ar: 'الأثمنة بالدرهم بدون TVA. الأجهزة الصحية عندها ضمان المصنع، والتركيب عندنا 12 شهر. اختبارات الضد للماء كتدار قدام الزبون قبل تسد الحيوط. الهدم ما داخلش إلا كان مذكور فوق.',
+        en: 'Prices in dirhams excluding tax. Sanitaryware carries the manufacturer warranty, installation 12 months by us. Leak tests are done in front of the client before walls are closed. Demolition of existing work is included only where described above.' },
+      notes: {
+        fr: 'Prévoir l\'accès aux colonnes et l\'arrêt général d\'eau pendant la durée des raccordements.',
+        ar: 'خاص يكون الدخول للأعمدة وقطع الماء العام مدة التوصيلات.',
+        en: 'Please arrange access to the risers and the main water shut-off during connections.' } },
+    { id: 'pt-electrical', trade: 'electrical', name: { fr: 'Installations électriques', ar: 'الكهرباء', en: 'Electrical' },
+      terms: {
+        fr: 'Prix en dirhams hors taxes. L\'installation est réalisée selon la norme NF C 15-100 applicable au Maroc. Le tableau et les protections sont dimensionnés pour la puissance souscrite indiquée par le client. La mise en service par le distributeur reste à la charge du client.',
+        ar: 'الأثمنة بالدرهم بدون TVA. التركيب كيتدار حسب المعيار المعمول به فالمغرب. اللوحة والحمايات كتحسب على أساس القدرة اللي كيعطيها الزبون. التشغيل من طرف الموزع على حساب الزبون.',
+        en: 'Prices in dirhams excluding tax. Installation follows the standard applied in Morocco. The board and protections are sized for the subscribed power stated by the client. Energising by the utility is at the client\'s cost.' },
+      notes: {
+        fr: 'Les plans de repérage des circuits sont remis en fin de chantier.',
+        ar: 'مخططات الدارات كتسلم فآخر الورش.',
+        en: 'Circuit identification drawings are handed over at the end of the job.' } },
+    { id: 'pt-painting', trade: 'painting', name: { fr: 'Peinture & décoration', ar: 'الصباغة والديكور', en: 'Painting & decoration' },
+      terms: {
+        fr: 'Prix en dirhams hors taxes. Deux couches comprises sur support sain ; la reprise des fissures profondes et l\'enduit général sont facturés en supplément. La teinte est validée sur un échantillon avant application. Les meubles et sols sont protégés, leur déplacement n\'est pas compris.',
+        ar: 'الأثمنة بالدرهم بدون TVA. جوج طبقات على سطح سليم؛ إصلاح الشقوق العميقة والجيبس العام كيتحسب زايد. اللون كيتأكد على عينة قبل الصباغة. الأثاث والأرضية كيتغطاو، ولكن نقلهم ماشي داخل.',
+        en: 'Prices in dirhams excluding tax. Two coats on sound surfaces; deep crack repair and full skim are extra. The colour is approved on a sample first. Furniture and floors are protected; moving them is not included.' },
+      notes: {
+        fr: 'Le délai indiqué suppose un local vide et accessible pendant toute la durée des travaux.',
+        ar: 'المدة المذكورة كتفترض بلاصة خاوية ومتاحة طوال مدة الأشغال.',
+        en: 'The stated period assumes an empty, accessible space for the whole duration.' } },
+    { id: 'pt-tiling', trade: 'tiling', name: { fr: 'Carrelage & revêtement', ar: 'الزليج والأرضيات', en: 'Tiling & flooring' },
+      terms: {
+        fr: 'Prix en dirhams hors taxes, pose comprise, carrelage fourni par le client sauf mention contraire. Prévoir 10 % de chutes. La planéité du support est vérifiée avant pose ; un ragréage nécessaire est facturé en supplément.',
+        ar: 'الأثمنة بالدرهم بدون TVA، التركيب داخل، والزليج كيجيبو الزبون إلا كان مذكور العكس. خاص 10% زيادة على الهدر. استواء السطح كيتشاف قبل التركيب؛ وإلا خاص تسوية كتتحسب زايد.',
+        en: 'Prices in dirhams excluding tax, laying included, tiles supplied by the client unless stated. Allow 10% for cuts and waste. Substrate flatness is checked first; levelling needed is charged extra.' },
+      notes: {
+        fr: 'Les joints et la finition des angles sont compris dans la prestation décrite.',
+        ar: 'الشقوق وتشطيب الزوايا داخلين فالأشغال المذكورة.',
+        en: 'Jointing and corner finishing are included in the scope described.' } },
+    { id: 'pt-alu', trade: 'alu', name: { fr: 'Aluminium & PVC', ar: 'الألمنيوم و PVC', en: 'Aluminium & PVC' },
+      terms: {
+        fr: 'Prix en dirhams hors taxes. Délai de fabrication de 15 à 25 jours ouvrés après validation des mesures. Les mesures sont prises sur site après dépose ; toute modification après lancement de fabrication est facturée. Vitrage standard 4 mm, sauf indication contraire.',
+        ar: 'الأثمنة بالدرهم بدون TVA. مدة الصنع من 15 ل 25 يوم خدمة بعد تأكيد القياسات. القياسات كتاخد فالورش بعد الإزالة؛ أي تبديل بعد بداية الصنع كيتحسب. الزجاج العادي 4 مم إلا كان مذكور العكس.',
+        en: 'Prices in dirhams excluding tax. Manufacturing 15 to 25 working days after measurements are approved. Measurements are taken on site after removal; changes after production starts are charged. Standard 4 mm glazing unless stated.' },
+      notes: {
+        fr: 'La dépose et l\'évacuation des anciennes menuiseries sont incluses si mentionnées ci-dessus.',
+        ar: 'إزالة ونقل الأبواب والنوافذ القديمة داخلين إلا كانو مذكورين فوق.',
+        en: 'Removal and disposal of old frames are included where listed above.' } },
+    { id: 'pt-hvac', trade: 'hvac', name: { fr: 'Climatisation & chauffage', ar: 'التكييف والتدفئة', en: 'Air conditioning & heating' },
+      terms: {
+        fr: 'Prix en dirhams hors taxes. Matériel garanti 24 mois par le fabricant, main-d\'oeuvre 12 mois. La puissance est calculée sur les volumes et l\'exposition indiqués par le client. L\'alimentation électrique dédiée et sa protection sont à la charge du client.',
+        ar: 'الأثمنة بالدرهم بدون TVA. الضمان ديال الماتيريال 24 شهر من المصنع، واليد العاملة 12 شهر. القدرة كتحسب على الحجم والتعرض اللي كيعطيهم الزبون. التغذية الكهربائية الخاصة والحماية على حساب الزبون.',
+        en: 'Prices in dirhams excluding tax. Equipment carries a 24-month manufacturer warranty, labour 12 months. Capacity is calculated from the volumes and exposure stated by the client. The dedicated power supply and its protection are at the client\'s cost.' },
+      notes: {
+        fr: 'L\'entretien annuel n\'est pas compris ; nous pouvons proposer un contrat séparé.',
+        ar: 'الصيانة السنوية ماشي داخلة؛ نقدرو نقترحو عقد بوحدو.',
+        en: 'Annual servicing is not included; a separate contract can be arranged.' } },
+    { id: 'pt-kitchen', trade: 'kitchen', name: { fr: 'Cuisine & salle de bain', ar: 'المطبخ والحمام', en: 'Kitchen & bathroom' },
+      terms: {
+        fr: 'Prix en dirhams hors taxes. Les meubles sont fabriqués sur mesure après métré contradictoire. La quincaillerie est garantie 24 mois. Les appareils électroménagers et la robinetterie décorative ne sont pas compris sauf ligne dédiée ci-dessus.',
+        ar: 'الأثمنة بالدرهم بدون TVA. الخزانات كتصنع على القياس بعد القياس المشترك. الضمان ديال الحديديات 24 شهر. الأجهزة الكهربائية والصنابير الديكورية ماشي داخلين إلا كان سطر خاص فوق.',
+        en: 'Prices in dirhams excluding tax. Units are made to measure after a joint survey. Hardware is guaranteed 24 months. Appliances and decorative taps are not included unless a line above says so.' },
+      notes: {
+        fr: 'Un acompte de 50 % est demandé à la commande pour lancer la fabrication.',
+        ar: 'كنطلبو 50% تسبيق عند الطلب باش تبدا الصناعة.',
+        en: 'A 50% deposit is required at order to start production.' } },
+    { id: 'pt-cleaning', trade: 'cleaning', name: { fr: 'Nettoyage & maintenance', ar: 'التنظيف والصيانة', en: 'Cleaning & maintenance' },
+      terms: {
+        fr: 'Prix en dirhams hors taxes. Prestation ponctuelle, matériel et produits fournis. L\'eau et l\'électricité sont fournies par le client. Les taches anciennes et les surfaces dégradées ne peuvent pas être garanties.',
+        ar: 'الأثمنة بالدرهم بدون TVA. خدمة وحدة، المواد والمنتجات كنجيبوهم حنا. الماء والكهرباء على الزبون. البقع القديمة والأسطح المتضررة ما كنسمناش عليها.',
+        en: 'Prices in dirhams excluding tax. One-off service, equipment and products supplied by us. Water and power supplied by the client. Old stains and damaged surfaces cannot be guaranteed.' },
+      notes: {
+        fr: 'La prestation est réalisée en une intervention, hors week-end et jours fériés.',
+        ar: 'الخدمة كتدار فمرة وحدة، بلا نهاية الأسبوع والأعياد.',
+        en: 'The work is done in one visit, excluding weekends and public holidays.' } }
+  ];
 
   D.sampleCompany = {
     name: 'Atlas Rénovation',
