@@ -125,6 +125,10 @@
     var a = e.target.closest('[data-act]');
     if (a) { var fn = ACT[a.getAttribute('data-act')]; if (fn) { e.preventDefault(); fn(a, e); } }
   });
+  document.addEventListener('change', function (e) {
+    var a = e.target.closest('select[data-act]');
+    if (a) { var fn = ACT[a.getAttribute('data-act')]; if (fn) fn(a, e); }
+  });
 
   var ACT = {};
   ACT.back = function () { history.length > 1 ? history.back() : go('#/home'); };
@@ -501,6 +505,176 @@
   }
   ACT.qFilter = function (b) { qFilter = b.getAttribute('data-s'); viewQuotes(); };
 
+  /* ================= BIBLIOTHÈQUE DE PRIX ================= */
+  function tradesAll() { return D.trades.concat(S.trades || []); }
+  function tradeName(id) {
+    var t = tradesAll().filter(function (x) { return x.id === id; })[0];
+    return t ? (t[lang()] || t.fr) : id;
+  }
+  function itemName(it, l) {
+    var n = it.name || {};
+    return n[l || lang()] || n.fr || n.en || '';
+  }
+  function seedPrices() {
+    if (S.prices && S.prices.length) return;
+    S.prices = D.prices.map(function (p, i) {
+      return { id: 'lib-' + i, trade: p.trade, cat: p.cat, name: { fr: p.fr, ar: p.ar, en: p.en }, unit: p.unit, mat: p.mat, lab: p.lab, src: 'lib' };
+    });
+    S.trades = S.trades || [];
+    save();
+  }
+  var priceFilter = { q: '', trade: '' };
+
+  function tradeChips() {
+    var all = '<button data-act="priceTrade" data-t="" class="' + (priceFilter.trade === '' ? 'on' : '') + '">' + esc(t('common.all')) + '</button>';
+    return all + tradesAll().map(function (tr) {
+      return '<button data-act="priceTrade" data-t="' + tr.id + '" class="' + (priceFilter.trade === tr.id ? 'on' : '') + '">' + esc(tr[lang()] || tr.fr) + '</button>';
+    }).join('');
+  }
+
+  function viewPrices() {
+    setTabs('settings');
+    setTop({ title: t('lib.title'), sub: (S.prices || []).length + ' ' + t('lib.items'), back: true });
+    var q = (priceFilter.q || '').toLowerCase();
+    var list = (S.prices || []).filter(function (it) {
+      if (priceFilter.trade && it.trade !== priceFilter.trade) return false;
+      if (!q) return true;
+      var n = ((it.name && (it.name.fr + ' ' + it.name.ar + ' ' + it.name.en)) || '').toLowerCase();
+      return n.indexOf(q) >= 0;
+    });
+    var groups = {};
+    list.forEach(function (it) { (groups[it.trade] = groups[it.trade] || []).push(it); });
+    var h = '<div class="card tight"><div class="row between" style="gap:8px;margin-bottom:10px">' +
+        '<input class="inp grow" id="pQ" placeholder="' + esc(t('lib.search')) + '" value="' + esc(priceFilter.q) + '">' +
+        '<button class="iconbtn" data-act="newItem">' + ic('plus', 20) + '</button></div>' +
+      '<div class="chips">' + tradeChips() + '</div></div>';
+    var count = 0;
+    tradesAll().forEach(function (tr) {
+      var items = groups[tr.id]; if (!items || !items.length) return;
+      count += items.length;
+      h += '<div class="sechead" style="margin-top:14px"><span class="st">' + esc(tr[lang()] || tr.fr) + ' · ' + items.length + '</span></div>';
+      items.forEach(function (it) {
+        h += '<div class="item" data-act="editItem" data-id="' + it.id + '">' +
+          '<div class="av">' + esc(itemName(it).slice(0, 1).toUpperCase()) + '</div>' +
+          '<div class="grow"><div class="t" dir="auto">' + esc(itemName(it)) + '</div>' +
+          '<div class="s">' + esc(t('unit.' + it.unit)) + ' · ' + esc(t('cat.' + it.cat)) + ' · ' + esc(t('lib.mat')) + ' ' + money(it.mat) + ' · ' + esc(t('lib.lab')) + ' ' + money(it.lab) + '</div></div>' +
+          '<div class="amt">' + money((Number(it.mat) || 0) + (Number(it.lab) || 0)) + '</div></div>';
+      });
+    });
+    if (!count) h += '<div class="empty">' + esc(t('lib.empty')) + '</div>';
+    h += '<button class="btn full ghost" style="margin:14px 0 8px" data-act="newTrade">' + ic('plus', 17) + ' ' + esc(t('lib.newTrade')) + '</button>';
+    h += '<div class="tiny muted" style="text-align:center;padding:0 0 26px">' + esc(t('lib.note')) + '</div>';
+    view.innerHTML = h;
+    var qi = $('pQ');
+    if (qi) qi.addEventListener('input', function () {
+      priceFilter.q = qi.value;
+      clearTimeout(viewPrices._t);
+      viewPrices._t = setTimeout(function () {
+        var pos = qi.selectionStart; viewPrices();
+        var n2 = $('pQ'); if (n2) { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (e) {} }
+      }, 220);
+    });
+  }
+  ACT.priceTrade = function (b) { priceFilter.trade = b.getAttribute('data-t'); viewPrices(); };
+
+  function itemSheet(it) {
+    var isNew = !it;
+    it = it || { id: uid('it'), trade: (priceFilter.trade || D.trades[0].id), cat: 'other', name: { fr: '', ar: '', en: '' }, unit: 'u', mat: 0, lab: 0, src: 'custom' };
+    sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(isNew ? t('lib.newItem') : t('lib.editItem')) + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      '<label class="field"><span>' + esc(t('lib.trade')) + '</span><select class="inp" id="iTrade">' +
+        tradesAll().map(function (tr) { return '<option value="' + tr.id + '"' + (it.trade === tr.id ? ' selected' : '') + '>' + esc(tr[lang()] || tr.fr) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="field"><span>' + esc(t('lib.nameFr')) + '</span><input class="inp" id="iFr" dir="ltr" value="' + esc(it.name.fr) + '"></label>' +
+      '<label class="field"><span>' + esc(t('lib.nameAr')) + '</span><input class="inp" id="iAr" dir="rtl" value="' + esc(it.name.ar) + '"></label>' +
+      '<label class="field"><span>' + esc(t('lib.nameEn')) + '</span><input class="inp" id="iEn" dir="ltr" value="' + esc(it.name.en) + '"></label>' +
+      '<div class="grid3"><label class="field" style="margin:0"><span>' + esc(t('quotes.unit')) + '</span><select class="inp" id="iUnit">' + unitOptions(it.unit) + '</select></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('lib.mat')) + '</span><input class="inp" inputmode="decimal" id="iMat" value="' + esc(it.mat) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('lib.lab')) + '</span><input class="inp" inputmode="decimal" id="iLab" value="' + esc(it.lab) + '"></label></div>' +
+      '<label class="field"><span>' + esc(t('lib.cat')) + '</span><select class="inp" id="iCat">' + catOptions(it.cat) + '</select></label>' +
+      '<button class="btn full" data-act="saveItem" data-id="' + it.id + '">' + esc(t('common.save')) + '</button>' +
+      (isNew ? '' : '<button class="btn full danger" style="margin-top:8px" data-act="delItem" data-id="' + it.id + '">' + ic('trash', 17) + ' ' + esc(t('common.delete')) + '</button>') +
+      '<input type="hidden" id="iSrc" value="' + esc(it.src || 'custom') + '">');
+  }
+  ACT.newItem = function () { itemSheet(null); };
+  ACT.editItem = function (b) {
+    var it = (S.prices || []).filter(function (x) { return x.id === b.getAttribute('data-id'); })[0];
+    if (it) itemSheet(it);
+  };
+  ACT.saveItem = function (b) {
+    var id = b.getAttribute('data-id');
+    var fr = ($('iFr').value || '').trim();
+    if (!fr) return toast(t('lib.errName'));
+    var it = (S.prices || []).filter(function (x) { return x.id === id; })[0];
+    var rec = {
+      id: id, trade: $('iTrade').value, cat: $('iCat').value, unit: $('iUnit').value,
+      name: { fr: fr, ar: ($('iAr').value || '').trim(), en: ($('iEn').value || '').trim() },
+      mat: Number($('iMat').value) || 0, lab: Number($('iLab').value) || 0,
+      src: ($('iSrc') && $('iSrc').value) || 'custom'
+    };
+    S.prices = S.prices || [];
+    if (it) { var i = S.prices.indexOf(it); S.prices[i] = rec; } else S.prices.unshift(rec);
+    save(); closeSheet(); viewPrices(); toast(t('toast.saved'));
+  };
+  ACT.delItem = function (b) {
+    if (!confirm(t('common.confirmDelete'))) return;
+    var id = b.getAttribute('data-id');
+    S.prices = (S.prices || []).filter(function (x) { return x.id !== id; });
+    save(); closeSheet(); viewPrices(); toast(t('toast.deleted'));
+  };
+  ACT.newTrade = function () {
+    sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(t('lib.newTrade')) + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      '<label class="field"><span>' + esc(t('lib.nameFr')) + '</span><input class="inp" id="tFr"></label>' +
+      '<label class="field"><span>' + esc(t('lib.nameAr')) + '</span><input class="inp" id="tAr" dir="rtl"></label>' +
+      '<label class="field"><span>' + esc(t('lib.nameEn')) + '</span><input class="inp" id="tEn" dir="ltr"></label>' +
+      '<button class="btn full" data-act="saveTrade">' + esc(t('common.save')) + '</button>');
+  };
+  ACT.saveTrade = function () {
+    var fr = ($('tFr').value || '').trim();
+    if (!fr) return toast(t('lib.errName'));
+    S.trades = S.trades || [];
+    S.trades.push({ id: uid('tr'), fr: fr, ar: ($('tAr').value || '').trim(), en: ($('tEn').value || '').trim() });
+    save(); closeSheet(); viewPrices(); toast(t('toast.saved'));
+  };
+
+  /* choix d'articles depuis le devis */
+  ACT.libSheet = function (b) {
+    var secId = b.getAttribute('data-sec');
+    var rows = (S.prices || []).map(function (it) {
+      return '<div class="item" data-act="addLib" data-id="' + it.id + '" data-sec="' + secId + '" data-n="' + esc((itemName(it) + ' ' + it.name.fr + ' ' + it.name.ar + ' ' + it.name.en + ' ' + tradeName(it.trade)).toLowerCase()) + '">' +
+        '<div class="av">' + esc(itemName(it).slice(0, 1).toUpperCase()) + '</div>' +
+        '<div class="grow"><div class="t" dir="auto">' + esc(itemName(it)) + '</div>' +
+        '<div class="s">' + esc(tradeName(it.trade)) + ' · ' + esc(t('unit.' + it.unit)) + '</div></div>' +
+        '<div class="amt">' + money((Number(it.mat) || 0) + (Number(it.lab) || 0)) + '</div></div>';
+    }).join('');
+    sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(t('lib.pick')) + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      '<input class="inp" id="libQ" placeholder="' + esc(t('lib.search')) + '" style="margin-bottom:12px">' +
+      '<div id="libList">' + (rows || '<div class="empty">' + esc(t('lib.empty')) + '</div>') + '</div>');
+    var qi = $('libQ');
+    if (qi) qi.addEventListener('input', function () {
+      var v = qi.value.toLowerCase();
+      view.querySelectorAll('#libList .item').forEach(function () {});
+      document.querySelectorAll('#libList .item').forEach(function (el) {
+        var n = el.getAttribute('data-n') || '';
+        el.style.display = (!v || n.indexOf(v) >= 0) ? '' : 'none';
+      });
+    });
+  };
+  ACT.addLib = function (b) {
+    var q = currentQuote(); if (!q) return;
+    var sec = q.sections.filter(function (x) { return x.id === b.getAttribute('data-sec'); })[0];
+    var it = (S.prices || []).filter(function (x) { return x.id === b.getAttribute('data-id'); })[0];
+    if (!sec || !it) return;
+    var line = emptyLine();
+    line.desc = itemName(it, q.lang || 'fr');
+    line.cat = it.cat; line.unit = it.unit;
+    line.matUnit = Number(it.mat) || 0; line.labUnit = Number(it.lab) || 0;
+    var idx = sec.items.map(function (x) { return !x.desc && !x.matUnit && !x.labUnit; }).indexOf(true);
+    if (idx >= 0) sec.items[idx] = line; else sec.items.push(line);
+    logVersion(q, 'lines'); save(); closeSheet(); viewQuote(q.id); toast(t('lib.added'));
+  };
+
   /* ================= CONSTRUCTEUR DE DEVIS ================= */
   function newQuote(customerId) {
     var co = S.company || {};
@@ -513,7 +687,7 @@
       depositPct: Number(co.depositPct) || 0, notes: '', terms: '',
       sections: [{ id: uid('s'), title: t('quotes.section') + ' 1', items: [emptyLine()] }]
     };
-    S.quotes.unshift(q); save();
+    S.quotes.unshift(q); logVersion(q, 'created'); save();
     go('#/quote/' + q.id);
   }
   function emptyLine() {
@@ -628,7 +802,9 @@
       h += '<div class="sechead"><input class="inp secinp" data-sec-title="' + sec.id + '" value="' + esc(sec.title) + '" placeholder="' + esc(t('quotes.sectionTitle')) + '">' +
         '<button class="iconbtn ghost" data-act="delSection" data-sec="' + sec.id + '">' + ic('trash', 17) + '</button></div>';
       sec.items.forEach(function (line, i) { h += lineHTML(line, i + 1, sec.id, sec.items.length, q.marginPct); });
-      h += '<button class="btn sm ghost full" data-act="addLine" data-sec="' + sec.id + '" style="margin-bottom:6px">' + ic('plus', 16) + ' ' + esc(t('quotes.addLine')) + '</button>';
+      h += '<div class="btnrow" style="margin-bottom:6px">' +
+        '<button class="btn sm ghost grow" data-act="addLine" data-sec="' + sec.id + '">' + ic('plus', 16) + ' ' + esc(t('quotes.addLine')) + '</button>' +
+        '<button class="btn sm ghost grow" data-act="libSheet" data-sec="' + sec.id + '">' + ic('doc', 16) + ' ' + esc(t('lib.pick')) + '</button></div>';
     });
     h += '<button class="btn sm ghost full" data-act="addSection">' + ic('plus', 16) + ' ' + esc(t('quotes.addSection')) + '</button>';
 
@@ -653,7 +829,14 @@
         '<label class="field" style="margin:0"><span>' + esc(t('quotes.template')) + '</span><select class="inp" data-q="template">' +
           D.templates.map(function (tp) { return '<option value="' + tp + '"' + (q.template === tp ? ' selected' : '') + '>' + esc(t('tpl.' + tp)) + '</option>'; }).join('') + '</select></label>' +
       '</div>' +
-      '<label class="field" style="margin:0"><span>' + esc(t('quotes.notes')) + '</span><textarea class="inp" data-q="notes" rows="2">' + esc(q.notes) + '</textarea></label>' +
+      '<div class="grid2">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('tpl.prof')) + '</span><select class="inp" data-act="applyTemplate">' +
+          '<option value="">' + esc(t('tpl.none')) + '</option>' +
+          D.profTemplates.map(function (pt) { return '<option value="' + pt.id + '"' + (q.profTemplate === pt.id ? ' selected' : '') + '>' + esc(pt.name[lang()] || pt.name.fr) + '</option>'; }).join('') +
+        '</select></label>' +
+        '<label class="field" style="margin:0"><span>&nbsp;</span><button class="btn ghost full" data-act="quoteHistory" data-id="' + q.id + '">' + ic('doc', 17) + ' ' + esc(t('hist.title')) + ' (' + ((q.history || []).length) + ')</button></label>' +
+      '</div>' +
+      '<label class="field" style="margin:0"><span>' + esc(t('quotes.notes')) + '</span><textarea class="inp" data-q="notes" rows="2">' + esc((q.notesByLang && q.notesByLang[q.lang || 'fr']) || q.notes) + '</textarea></label>' +
       '</div>';
 
     h += totalsHTML(q);
@@ -671,6 +854,8 @@
         var k = inp.getAttribute('data-q'), v = inp.value;
         if (['transport', 'otherExpenses', 'overheadPct', 'marginPct', 'discountValue', 'vatPct', 'depositPct'].indexOf(k) >= 0) q[k] = v === '' ? '' : Number(v);
         else q[k] = v;
+        if (k === 'lang' && q.notesByLang) q.notes = q.notesByLang[v] || q.notes;
+        logVersion(q, k === 'status' ? 'status' : (k === 'lang' ? 'lang' : 'edit'));
         save(); refresh(q);
       };
       inp.addEventListener('input', handler);
@@ -689,6 +874,7 @@
         if (k === 'desc' || k === 'cat' || k === 'unit') f.it[k] = v;
         else if (k === 'marginPct' || k === 'sellUnit') f.it[k] = v === '' ? '' : Number(v);
         else f.it[k] = v === '' ? 0 : Number(v);
+        logVersion(q, 'edit');
         save(); refresh(q);
       };
       inp.addEventListener('input', handler);
@@ -712,19 +898,19 @@
   ACT.addSection = function () {
     var q = currentQuote(); if (!q) return;
     q.sections.push({ id: uid('s'), title: t('quotes.section') + ' ' + (q.sections.length + 1), items: [emptyLine()] });
-    save(); viewQuote(q.id);
+    logVersion(q, 'lines'); save(); viewQuote(q.id);
   };
   ACT.addLine = function (b) {
     var q = currentQuote(); if (!q) return;
     var sec = q.sections.filter(function (s) { return s.id === b.getAttribute('data-sec'); })[0];
     if (!sec) return;
-    sec.items.push(emptyLine()); save(); viewQuote(q.id);
+    sec.items.push(emptyLine()); logVersion(q, 'lines'); save(); viewQuote(q.id);
   };
   ACT.delSection = function (b) {
     var q = currentQuote(); if (!q) return;
     q.sections = q.sections.filter(function (s) { return s.id !== b.getAttribute('data-sec'); });
     if (!q.sections.length) q.sections.push({ id: uid('s'), title: t('quotes.section') + ' 1', items: [emptyLine()] });
-    save(); viewQuote(q.id);
+    logVersion(q, 'lines'); save(); viewQuote(q.id);
   };
   ACT.lineMenu = function (b) {
     var q = currentQuote(); if (!q) return;
@@ -743,14 +929,14 @@
     var f = findLine(q, b.getAttribute('data-id')); if (!f) return;
     var copy = JSON.parse(JSON.stringify(f.it)); copy.id = uid('l');
     f.s.items.splice(f.s.items.indexOf(f.it) + 1, 0, copy);
-    save(); closeSheet(); viewQuote(q.id);
+    logVersion(q, 'lines'); save(); closeSheet(); viewQuote(q.id);
   };
   ACT.delLine = function (b) {
     var q = currentQuote(); if (!q) return;
     var f = findLine(q, b.getAttribute('data-id')); if (!f) return;
     f.s.items = f.s.items.filter(function (x) { return x.id !== f.it.id; });
     if (!f.s.items.length) f.s.items.push(emptyLine());
-    save(); closeSheet(); viewQuote(q.id);
+    logVersion(q, 'lines'); save(); closeSheet(); viewQuote(q.id);
   };
   ACT.moveLine = function (b) {
     var q = currentQuote(); if (!q) return;
@@ -758,14 +944,14 @@
     var dir = Number(b.getAttribute('data-dir')), i = f.s.items.indexOf(f.it), j = i + dir;
     if (j < 0 || j >= f.s.items.length) return closeSheet();
     f.s.items.splice(i, 1); f.s.items.splice(j, 0, f.it);
-    save(); closeSheet(); viewQuote(q.id);
+    logVersion(q, 'lines'); save(); closeSheet(); viewQuote(q.id);
   };
   ACT.dupQuote = function (b) {
     var q = quote(b.getAttribute('data-id')); if (!q) return;
     var copy = JSON.parse(JSON.stringify(q));
     copy.id = uid('q'); copy.number = nextNumber(); copy.status = 'draft'; copy.date = iso();
     copy.validUntil = addDays(iso(), Number(S.company && S.company.validityDays) || 30);
-    S.quotes.unshift(copy); save(); toast(t('toast.saved')); go('#/quote/' + copy.id);
+    copy.history = []; S.quotes.unshift(copy); logVersion(copy, 'created'); save(); toast(t('toast.saved')); go('#/quote/' + copy.id);
   };
   ACT.delQuote = function (b) {
     if (!confirm(t('quotes.deleteQ'))) return;
@@ -776,6 +962,117 @@
     var m = location.hash.match(/#\/quote\/(.+)$/);
     return m ? quote(m[1]) : null;
   }
+  /* ================= MODÈLES & HISTORIQUE ================= */
+  function applyProfTemplate(q, ptId) {
+    var pt = D.profTemplates.filter(function (x) { return x.id === ptId; })[0];
+    if (!pt) return;
+    q.profTemplate = pt.id;
+    q.termsByLang = { fr: pt.terms.fr, ar: pt.terms.ar, en: pt.terms.en };
+    q.notesByLang = { fr: pt.notes.fr, ar: pt.notes.ar, en: pt.notes.en };
+    q.notes = q.notesByLang[q.lang || 'fr'] || q.notes;
+    logVersion(q, 'template', { template: pt.name[lang()] || pt.name.fr });
+    save(); viewQuote(q.id); toast(t('tpl.applied'));
+  }
+  ACT.applyTemplate = function (sel) {
+    var q = currentQuote(); if (!q) return;
+    var v = sel.value || '';
+    if (!v) { q.profTemplate = ''; q.termsByLang = null; q.notesByLang = null; save(); logVersion(q, 'template', {}); return viewQuote(q.id); }
+    applyProfTemplate(q, v);
+  };
+
+  function quoteSnap(q) {
+    return JSON.parse(JSON.stringify({
+      status: q.status, lang: q.lang, template: q.template, profTemplate: q.profTemplate || '',
+      customerId: q.customerId, date: q.date, validUntil: q.validUntil,
+      marginPct: q.marginPct, overheadPct: q.overheadPct, vatPct: q.vatPct,
+      discountType: q.discountType, discountValue: q.discountValue,
+      transport: q.transport, otherExpenses: q.otherExpenses, depositPct: q.depositPct,
+      notes: q.notes, termsByLang: q.termsByLang || null, notesByLang: q.notesByLang || null,
+      sections: q.sections, totals: (function () { var x = quoteTotal(q); return { cost: x.totalCost, sell: x.sellSubtotal, ttc: x.totalInclTax, profit: x.profit }; })()
+    }));
+  }
+  function quoteFingerprint(q) {
+    var s = quoteSnap(q);
+    s.history = null;
+    return JSON.stringify(s);
+  }
+  function diffSnap(a, b) {
+    if (!a) return { first: true, ttc: b.totals.ttc };
+    var fields = [];
+    ['status', 'lang', 'template', 'profTemplate', 'date', 'validUntil', 'marginPct', 'overheadPct', 'vatPct', 'discountValue', 'discountType', 'transport', 'otherExpenses', 'depositPct', 'customerId'].forEach(function (k) {
+      if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) fields.push(k);
+    });
+    var la = 0, lb = 0;
+    (a.sections || []).forEach(function (s) { la += s.items.length; });
+    (b.sections || []).forEach(function (s) { lb += s.items.length; });
+    return {
+      fields: fields,
+      linesAdded: Math.max(0, lb - la),
+      linesRemoved: Math.max(0, la - lb),
+      ttcFrom: a.totals.ttc, ttcTo: b.totals.ttc
+    };
+  }
+  function logVersion(q, action, extra) {
+    q.history = q.history || [];
+    var fp = quoteFingerprint(q);
+    var last = q.history[q.history.length - 1];
+    if (last && last.fp === fp) return;
+    var snap = quoteSnap(q);
+    var prev = last ? last.snap : null;
+    var d = diffSnap(prev, snap);
+    if (extra && extra.template) d.template = extra.template;
+    if (extra && extra.restored) d.restored = true;
+    var entry = { at: Date.now(), action: action, by: (S.account && (S.account.name || S.account.email)) || '', fp: fp, snap: snap, d: d };
+    if (last && action === 'edit' && (Date.now() - last.at) < 60000) {
+      entry.d = diffSnap(prev, snap);
+      entry.at = last.at;
+      q.history[q.history.length - 1] = entry;
+    } else {
+      q.history.push(entry);
+    }
+    if (q.history.length > 40) q.history = q.history.slice(-40);
+  }
+  function histLine(e) {
+    var d = e.d || {};
+    var bits = [];
+    if (d.first) bits.push(t('hist.created'));
+    if (d.linesAdded) bits.push('+' + d.linesAdded + ' ' + t('hist.lines'));
+    if (d.linesRemoved) bits.push('−' + d.linesRemoved + ' ' + t('hist.lines'));
+    if (d.fields && d.fields.length) bits.push(d.fields.map(function (k) { return t('hist.f.' + k) || k; }).join(', '));
+    if (d.template) bits.push(t('hist.template') + ' ' + d.template);
+    if (d.restored) bits.push(t('hist.restored'));
+    if (d.ttcFrom != null && Math.abs(d.ttcFrom - d.ttcTo) > 0.009) bits.push(t('totals.ttc') + ' ' + money(d.ttcFrom) + ' → ' + money(d.ttcTo));
+    return bits.join(' · ') || t('hist.edit');
+  }
+  ACT.quoteHistory = function (b) {
+    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    var list = (q.history || []).slice().reverse();
+    sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(t('hist.title')) + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      (list.length ? list.map(function (e, i) {
+        var idx = (q.history.length - 1 - i);
+        var dt = new Date(e.at);
+        return '<div class="item"><div class="av">' + (idx + 1) + '</div>' +
+          '<div class="grow"><div class="t">' + esc(dt.toLocaleDateString() + ' ' + dt.toLocaleTimeString().slice(0, 5)) + '</div>' +
+          '<div class="s" dir="auto">' + esc(histLine(e)) + '</div></div>' +
+          '<button class="btn sm ghost" data-act="restoreVersion" data-id="' + q.id + '" data-i="' + idx + '">' + esc(t('hist.restore')) + '</button></div>';
+      }).join('') : '<div class="empty">' + esc(t('hist.empty')) + '</div>') +
+      '<div class="tiny muted" style="margin-top:8px">' + esc(t('hist.note')) + '</div>');
+  };
+  ACT.restoreVersion = function (b) {
+    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    var i = Number(b.getAttribute('data-i'));
+    var e = (q.history || [])[i]; if (!e) return;
+    if (!confirm(t('hist.restoreQ'))) return;
+    var s = e.snap;
+    ['status', 'lang', 'template', 'profTemplate', 'customerId', 'date', 'validUntil', 'marginPct', 'overheadPct', 'vatPct', 'discountType', 'discountValue', 'transport', 'otherExpenses', 'depositPct', 'notes'].forEach(function (k) { q[k] = s[k]; });
+    q.termsByLang = s.termsByLang || null;
+    q.notesByLang = s.notesByLang || null;
+    q.sections = JSON.parse(JSON.stringify(s.sections));
+    save(); logVersion(q, 'restore', { restored: true });
+    closeSheet(); viewQuote(q.id); toast(t('hist.restored'));
+  };
+
   /* ================= DOCUMENT / PDF ================= */
   var THEMES = {
     modern: { ink: '#111a2b', soft: '#5b6678', line: '#e2e7ee', accent: '#2fb37a', head: '#111a2b', headInk: '#ffffff', serif: false },
@@ -795,7 +1092,7 @@
     var RTL = L === 'ar';
     function m(n) { return '<bdi dir="ltr">' + C.money(n, L, cur) + '</bdi>'; }
     function T_(k) { return (I[L] || I.fr)[k] || k; }
-    var terms = q.terms || (co.terms && co.terms[L]) || '';
+    var terms = (q.termsByLang && q.termsByLang[L]) || q.terms || (co.terms && co.terms[L]) || '';
     var rows = '', n = 0;
     q.sections.forEach(function (sec) {
       var items = sec.items.filter(function (it) { return String(it.desc || '').trim() !== ''; });
@@ -849,6 +1146,10 @@
         pay + '</table></div>' +
       '<div class="dwords"><b>' + esc(T_('pdf.words')) + ' :</b> ' + esc(C.amountInWords(x.totalInclTax, L, cur)) + '</div>' +
       (terms ? '<div class="dterms"><div class="dlbl">' + esc(T_('pdf.terms')) + '</div><div class="dmeta">' + esc(terms).replace(/\n/g, '<br>') + '</div></div>' : '') +
+      ((function () {
+        var nt = (q.notesByLang && q.notesByLang[L]) || q.notes || '';
+        return nt ? '<div class="dterms"><div class="dlbl">' + esc(T_('pdf.notes')) + '</div><div class="dmeta">' + esc(nt).replace(/\n/g, '<br>') + '</div></div>' : '';
+      })()) +
       '<div class="dsign"><div class="dsignbox"><div class="dlbl">' + esc(T_('pdf.sign')) + '</div><div class="dline"></div></div>' +
         '<div class="dsignbox">' + (co.stamp ? '<img class="dstamp" src="' + co.stamp + '" alt="">' : '<div class="dlbl">' + esc(T_('pdf.stamp')) + '</div>') +
         (co.signature ? '<img class="dsig" src="' + co.signature + '" alt="">' : '') + '</div></div>' +
@@ -929,6 +1230,9 @@
           '<label class="field" style="margin:0"><span>' + esc(t('settings.currency')) + '</span><select class="inp" data-st="currency">' +
             D.currencies.map(function (x) { return '<option value="' + x + '"' + (co.currency === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
         '</div></div>' +
+      '<div class="card tight"><div class="row between"><b class="small">' + esc(t('lib.title')) + '</b>' +
+        '<button class="small" style="color:var(--blue);font-weight:600" data-go="#/prices">' + esc(t('common.edit')) + '</button></div>' +
+        '<div class="small muted" style="margin-top:6px">' + esc((S.prices || []).length + ' ' + t('lib.items') + ' · ' + tradesAll().length + ' ' + t('lib.trades')) + '</div></div>' +
       '<div class="card tight"><div class="row between"><b class="small">' + esc(t('company.title')) + '</b>' +
         '<button class="small" style="color:var(--blue);font-weight:600" data-go="#/company">' + esc(t('common.edit')) + '</button></div>' +
         '<div class="small muted" style="margin-top:6px">' + esc([co.name, co.city, co.phone].filter(Boolean).join(' · ')) + '</div></div>' +
@@ -1090,6 +1394,7 @@
     if (recoveryMode) { viewNewPass(); return; }
     if (h === '#/forgot') return viewForgot();
     if (!S.account || S.locked) { viewAuth(); return; }
+    if (h === '#/prices') return viewPrices();
     if (!S.company && h.indexOf('#/company') !== 0) { viewCompany(); return; }
     if (h.indexOf('#/quote/') === 0) { viewQuote(h.slice(8)); return; }
     if (h === '#/quotes') return viewQuotes();
@@ -1106,6 +1411,7 @@
   }
 
   applyLang();
+  if (S.prices === undefined) { try { seedPrices(); } catch (e) {} }
   if (S.account && !S.account.hash && !S.locked) { S.locked = false; }
   var recTok = null;
   try { recTok = window.DPSync ? window.DPSync.readRecovery() : null; } catch (e) {}
