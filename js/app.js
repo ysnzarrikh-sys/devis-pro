@@ -667,7 +667,8 @@
     var it = (S.prices || []).filter(function (x) { return x.id === b.getAttribute('data-id'); })[0];
     if (!sec || !it) return;
     var line = emptyLine();
-    line.desc = itemName(it, q.lang || 'fr');
+    line.descByLang = { fr: it.name.fr || '', ar: it.name.ar || it.name.fr || '', en: it.name.en || it.name.fr || '' };
+    line.desc = line.descByLang[q.lang || 'fr'] || line.descByLang.fr;
     line.cat = it.cat; line.unit = it.unit;
     line.matUnit = Number(it.mat) || 0; line.labUnit = Number(it.lab) || 0;
     var idx = sec.items.map(function (x) { return !x.desc && !x.matUnit && !x.labUnit; }).indexOf(true);
@@ -855,6 +856,7 @@
         if (['transport', 'otherExpenses', 'overheadPct', 'marginPct', 'discountValue', 'vatPct', 'depositPct'].indexOf(k) >= 0) q[k] = v === '' ? '' : Number(v);
         else q[k] = v;
         if (k === 'lang' && q.notesByLang) q.notes = q.notesByLang[v] || q.notes;
+        if (k === 'lang') q.sections.forEach(function (sec) { sec.items.forEach(function (it) { if (it.descByLang && it.descByLang[v]) it.desc = it.descByLang[v]; }); });
         logVersion(q, k === 'status' ? 'status' : (k === 'lang' ? 'lang' : 'edit'));
         save(); refresh(q);
       };
@@ -1032,6 +1034,7 @@
     }
     if (q.history.length > 40) q.history = q.history.slice(-40);
   }
+  function moneyTxt(n) { return C.money(n, lang(), (S.company && S.company.currency) || 'MAD'); }
   function histLine(e) {
     var d = e.d || {};
     var bits = [];
@@ -1041,7 +1044,7 @@
     if (d.fields && d.fields.length) bits.push(d.fields.map(function (k) { return t('hist.f.' + k) || k; }).join(', '));
     if (d.template) bits.push(t('hist.template') + ' ' + d.template);
     if (d.restored) bits.push(t('hist.restored'));
-    if (d.ttcFrom != null && Math.abs(d.ttcFrom - d.ttcTo) > 0.009) bits.push(t('totals.ttc') + ' ' + money(d.ttcFrom) + ' → ' + money(d.ttcTo));
+    if (d.ttcFrom != null && Math.abs(d.ttcFrom - d.ttcTo) > 0.009) bits.push(t('totals.ttc') + ' ' + moneyTxt(d.ttcFrom) + ' → ' + moneyTxt(d.ttcTo));
     return bits.join(' · ') || t('hist.edit');
   }
   ACT.quoteHistory = function (b) {
@@ -1101,7 +1104,7 @@
       items.forEach(function (it) {
         n++;
         var lt = C.lineTotals(it, q.marginPct);
-        rows += '<tr><td class="ix">' + n + '</td><td class="des">' + esc(it.desc) + '</td>' +
+        rows += '<tr><td class="ix">' + n + '</td><td class="des">' + esc((it.descByLang && it.descByLang[L]) || it.desc) + '</td>' +
           '<td class="c">' + num(lt.qty) + '</td>' +
           '<td class="c">' + esc(T_('unit.' + it.unit)) + '</td>' +
           '<td class="r">' + m(lt.sellUnit) + '</td>' +
