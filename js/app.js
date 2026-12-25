@@ -11,7 +11,7 @@
 
   /* ---------- état ---------- */
   var S = load();
-  function blank() { return { v: 1, account: null, company: null, customers: [], quotes: [], invoices: [], settings: { lang: 'fr' } }; }
+  function blank() { return { v: 1, account: null, company: null, customers: [], quotes: [], invoices: [], cats: [], settings: { lang: 'fr' } }; }
   function load() {
     try {
       var raw = JSON.parse(localStorage.getItem(KEY));
@@ -521,13 +521,26 @@
     var n = it.name || {};
     return n[l || lang()] || n.fr || n.en || '';
   }
+  /* Amorce la bibliothèque une fois, puis ajoute seulement les nouveaux articles
+     livrés avec l'app (jamais ceux que l'utilisateur a supprimés ou modifiés). */
   function seedPrices() {
-    if (S.prices && S.prices.length) return;
-    S.prices = D.prices.map(function (p, i) {
-      return { id: 'lib-' + i, trade: p.trade, cat: p.cat, name: { fr: p.fr, ar: p.ar, en: p.en }, unit: p.unit, mat: p.mat, lab: p.lab, src: 'lib' };
-    });
+    S.prices = S.prices || [];
     S.trades = S.trades || [];
-    save();
+    var have = {};
+    S.prices.forEach(function (p) { if (p && p.id) have[p.id] = 1; });
+    if (typeof S.seedN !== 'number') {
+      S.seedN = 0;
+      for (var k = 0; k < D.prices.length; k++) if (have['lib-' + k]) S.seedN = k + 1;
+    }
+    var added = 0;
+    for (var i = S.seedN; i < D.prices.length; i++) {
+      if (have['lib-' + i]) continue;
+      var p = D.prices[i];
+      S.prices.push({ id: 'lib-' + i, trade: p.trade, cat: p.cat, name: { fr: p.fr, ar: p.ar, en: p.en }, unit: p.unit, mat: p.mat, lab: p.lab, src: 'lib' });
+      added++;
+    }
+    if (S.seedN !== D.prices.length) { S.seedN = D.prices.length; added = added || 1; }
+    if (added) save();
   }
   var priceFilter = { q: '', trade: '' };
 
@@ -590,6 +603,12 @@
       '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
       '<label class="field"><span>' + esc(t('lib.trade')) + '</span><select class="inp" id="iTrade">' +
         tradesAll().map(function (tr) { return '<option value="' + tr.id + '"' + (it.trade === tr.id ? ' selected' : '') + '>' + esc(tr[lang()] || tr.fr) + '</option>'; }).join('') + '</select></label>' +
+      '<button class="small" style="color:var(--blue);font-weight:650;margin:-4px 0 10px" data-act="tradeInline">+ ' + esc(t('lib.newTrade')) + '</button>' +
+      '<div id="tradeNew" hidden style="background:#f5f7fb;border-radius:12px;padding:10px;margin-bottom:12px">' +
+        '<div class="grid2"><label class="field" style="margin:0"><span>' + esc(t('lib.nameFr')) + '</span><input class="inp" id="ntFr"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('lib.nameAr')) + '</span><input class="inp" id="ntAr" dir="rtl"></label></div>' +
+        '<label class="field"><span>' + esc(t('lib.nameEn')) + '</span><input class="inp" id="ntEn" dir="ltr"></label>' +
+        '<button class="btn sm full" data-act="saveTradeInline">' + esc(t('common.save')) + '</button></div>' +
       '<label class="field"><span>' + esc(t('lib.nameFr')) + '</span><input class="inp" id="iFr" dir="ltr" value="' + esc(it.name.fr) + '"></label>' +
       '<label class="field"><span>' + esc(t('lib.nameAr')) + '</span><input class="inp" id="iAr" dir="rtl" value="' + esc(it.name.ar) + '"></label>' +
       '<label class="field"><span>' + esc(t('lib.nameEn')) + '</span><input class="inp" id="iEn" dir="ltr" value="' + esc(it.name.en) + '"></label>' +
@@ -597,10 +616,50 @@
         '<label class="field" style="margin:0"><span>' + esc(t('lib.mat')) + '</span><input class="inp" inputmode="decimal" id="iMat" value="' + esc(it.mat) + '"></label>' +
         '<label class="field" style="margin:0"><span>' + esc(t('lib.lab')) + '</span><input class="inp" inputmode="decimal" id="iLab" value="' + esc(it.lab) + '"></label></div>' +
       '<label class="field"><span>' + esc(t('lib.cat')) + '</span><select class="inp" id="iCat">' + catOptions(it.cat) + '</select></label>' +
+      '<button class="small" style="color:var(--blue);font-weight:650;margin:-4px 0 10px" data-act="catInline">+ ' + esc(t('lib.newCat')) + '</button>' +
+      '<div id="catNew" hidden style="background:#f5f7fb;border-radius:12px;padding:10px;margin-bottom:12px">' +
+        '<div class="grid2"><label class="field" style="margin:0"><span>' + esc(t('lib.nameFr')) + '</span><input class="inp" id="ncFr"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('lib.nameAr')) + '</span><input class="inp" id="ncAr" dir="rtl"></label></div>' +
+        '<label class="field"><span>' + esc(t('lib.nameEn')) + '</span><input class="inp" id="ncEn" dir="ltr"></label>' +
+        '<button class="btn sm full" data-act="saveCatInline">' + esc(t('common.save')) + '</button></div>' +
       '<button class="btn full" data-act="saveItem" data-id="' + it.id + '">' + esc(t('common.save')) + '</button>' +
       (isNew ? '' : '<button class="btn full danger" style="margin-top:8px" data-act="delItem" data-id="' + it.id + '">' + ic('trash', 17) + ' ' + esc(t('common.delete')) + '</button>') +
       '<input type="hidden" id="iSrc" value="' + esc(it.src || 'custom') + '">');
   }
+  function itemDraft() {
+    return {
+      id: (document.querySelector('[data-act="saveItem"]') || {}).getAttribute ? document.querySelector('[data-act="saveItem"]').getAttribute('data-id') : uid('it'),
+      trade: $('iTrade') ? $('iTrade').value : '',
+      cat: $('iCat') ? $('iCat').value : 'other',
+      unit: $('iUnit') ? $('iUnit').value : 'u',
+      name: { fr: $('iFr') ? $('iFr').value : '', ar: $('iAr') ? $('iAr').value : '', en: $('iEn') ? $('iEn').value : '' },
+      mat: $('iMat') ? $('iMat').value : 0,
+      lab: $('iLab') ? $('iLab').value : 0,
+      src: $('iSrc') ? $('iSrc').value : 'custom'
+    };
+  }
+  ACT.tradeInline = function () { var b = $('tradeNew'); if (b) { b.hidden = false; if ($('ntFr')) $('ntFr').focus(); } };
+  ACT.catInline = function () { var b = $('catNew'); if (b) { b.hidden = false; if ($('ncFr')) $('ncFr').focus(); } };
+  ACT.saveTradeInline = function () {
+    var fr = ($('ntFr').value || '').trim();
+    if (!fr) return toast(t('lib.errName'));
+    var draft = itemDraft();
+    S.trades = S.trades || [];
+    var id = uid('tr');
+    S.trades.push({ id: id, fr: fr, ar: ($('ntAr').value || '').trim(), en: ($('ntEn').value || '').trim() });
+    draft.trade = id;
+    save(); itemSheet(draft); toast(t('lib.tradeAdded'));
+  };
+  ACT.saveCatInline = function () {
+    var fr = ($('ncFr').value || '').trim();
+    if (!fr) return toast(t('lib.errName'));
+    var draft = itemDraft();
+    S.cats = S.cats || [];
+    var id = uid('cat');
+    S.cats.push({ id: id, fr: fr, ar: ($('ncAr').value || '').trim(), en: ($('ncEn').value || '').trim() });
+    draft.cat = id;
+    save(); itemSheet(draft); toast(t('lib.catAdded'));
+  };
   ACT.newItem = function () { itemSheet(null); };
   ACT.editItem = function (b) {
     var it = (S.prices || []).filter(function (x) { return x.id === b.getAttribute('data-id'); })[0];
@@ -715,8 +774,14 @@
   function unitOptions(sel) {
     return D.units.map(function (u) { return '<option value="' + u + '"' + (sel === u ? ' selected' : '') + '>' + esc(t('unit.' + u)) + '</option>'; }).join('');
   }
+  function catsAll() { return D.cats.concat((S.cats || []).map(function (c) { return c.id; })); }
+  function catName(id) {
+    var c = (S.cats || []).filter(function (x) { return x.id === id; })[0];
+    if (c) return c[lang()] || c.fr;
+    return t('cat.' + id);
+  }
   function catOptions(sel) {
-    return D.cats.map(function (c) { return '<option value="' + c + '"' + (sel === c ? ' selected' : '') + '>' + esc(t('cat.' + c)) + '</option>'; }).join('');
+    return catsAll().map(function (c) { return '<option value="' + c + '"' + (sel === c ? ' selected' : '') + '>' + esc(catName(c)) + '</option>'; }).join('');
   }
 
   function lineHTML(line, n, secId, count, quoteMargin) {
@@ -2016,7 +2081,7 @@
   }
 
   applyLang();
-  if (S.prices === undefined) { try { seedPrices(); } catch (e) {} }
+  try { seedPrices(); } catch (e) { if (window.console) console.error('seedPrices', e); }
   if (S.account && !S.account.hash && !S.locked) { S.locked = false; }
   var recTok = null;
   try { recTok = window.DPSync ? window.DPSync.readRecovery() : null; } catch (e) {}
