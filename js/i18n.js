@@ -369,6 +369,18 @@
       "auth.cloudNote": "Le compte sert à retrouver vos données sur un autre appareil. Hors ligne, l'application continue de marcher.",
       "auth.cloudOff": "Sans compte : tout reste sur cet appareil.",
       "auth.errPass6": "Le mot de passe doit faire au moins 6 caractères.",
+      "auth.forgot": "Mot de passe oublié ?", "auth.forgotTitle": "Mot de passe oublié",
+      "auth.forgotLead": "Entrez l'e-mail de votre compte. Nous vous envoyons un lien pour choisir un nouveau mot de passe.",
+      "auth.forgotSend": "Envoyer le lien",
+      "auth.forgotSent": "Si ce compte existe, un e-mail est parti. Regardez aussi les indésirables.",
+      "auth.newPassTitle": "Nouveau mot de passe",
+      "auth.newPassLead": "Choisissez un nouveau mot de passe pour votre compte.",
+      "auth.newPass": "Nouveau mot de passe", "auth.newPass2": "Répétez le mot de passe",
+      "auth.newPassSave": "Enregistrer le mot de passe",
+      "auth.errPassMatch": "Les deux mots de passe ne sont pas identiques.",
+      "auth.newPassDone": "Mot de passe changé. Vous êtes connecté.",
+      "auth.backToLogin": "Retour à la connexion",
+      "auth.linkBad": "Ce lien a expiré. Demandez-en un nouveau.",
       "sync.title": "Synchronisation", "sync.off": "Pas de compte", "sync.idle": "Prêt",
       "sync.syncing": "Synchronisation…", "sync.ok": "À jour", "sync.error": "Échec de la synchronisation",
       "sync.offline": "Hors ligne, en attente", "sync.now": "Synchroniser maintenant",
@@ -378,7 +390,7 @@
       "sync.errLimit": "Trop de tentatives. Réessayez dans une minute.",
       "sync.errNet": "Pas de connexion au serveur. Réessayez quand le réseau revient.",
       "sync.note": "Vos données restent lisibles hors ligne sur cet appareil.",
-      "sync.account": "Compte"
+      "sync.account": "Compte", "sync.expired": "Session expirée. Reconnectez-vous pour retrouver la synchronisation."
     },
     ar: {
       "auth.modeCloud": "حساب (متزامن)", "auth.modeLocal": "هذا الجهاز",
@@ -387,6 +399,18 @@
       "auth.cloudNote": "الحساب باش تلقى المعطيات ديالك فالجهاز الآخر. بلا أنترنت التطبيق كيبقى خدام.",
       "auth.cloudOff": "بلا حساب: كلشي كيبقى فهاد الجهاز.",
       "auth.errPass6": "كلمة السر خاصها 6 حروف على الأقل.",
+      "auth.forgot": "نسيتي كلمة السر؟", "auth.forgotTitle": "كلمة السر منسية",
+      "auth.forgotLead": "دخل الإيميل ديال الحساب. غادي نصيفطو ليك رابط باش تختار كلمة سر جديدة.",
+      "auth.forgotSend": "صيفط الرابط",
+      "auth.forgotSent": "إلا كان هاد الحساب، الإيميل تصيفط. شوف حتى فالسبام.",
+      "auth.newPassTitle": "كلمة سر جديدة",
+      "auth.newPassLead": "اختار كلمة سر جديدة للحساب ديالك.",
+      "auth.newPass": "كلمة سر جديدة", "auth.newPass2": "عاود كلمة السر",
+      "auth.newPassSave": "سجل كلمة السر",
+      "auth.errPassMatch": "كلمتين السر ما متطابقينش.",
+      "auth.newPassDone": "كلمة السر تبدلت. راك داخل.",
+      "auth.backToLogin": "رجع للدخول",
+      "auth.linkBad": "هاد الرابط سال. طلب رابط جديد.",
       "sync.title": "المزامنة", "sync.off": "بلا حساب", "sync.idle": "واجد",
       "sync.syncing": "جاري التزامن…", "sync.ok": "محين", "sync.error": "المزامنة ما نجحتش",
       "sync.offline": "بلا أنترنت، غادي يتزامن من بعد", "sync.now": "زامن دابا",
@@ -396,7 +420,7 @@
       "sync.errLimit": "محاولات كثيرة. عاود من بعد دقيقة.",
       "sync.errNet": "ما كاينش اتصال بالسيرفر. عاود منين ترجع الشبكة.",
       "sync.note": "المعطيات كيبقاو مقروءة بلا أنترنت فهاد الجهاز.",
-      "sync.account": "الحساب"
+      "sync.account": "الحساب", "sync.expired": "الجلسة سالات. عاود دخل باش ترجع المزامنة."
     },
     en: {
       "auth.modeCloud": "Account (synced)", "auth.modeLocal": "This device",
@@ -405,6 +429,18 @@
       "auth.cloudNote": "The account is what finds your data on another device. Offline, the app keeps working.",
       "auth.cloudOff": "No account: everything stays on this device.",
       "auth.errPass6": "The password needs at least 6 characters.",
+      "auth.forgot": "Forgot your password?", "auth.forgotTitle": "Forgot password",
+      "auth.forgotLead": "Enter your account email. We send you a link to choose a new password.",
+      "auth.forgotSend": "Send the link",
+      "auth.forgotSent": "If that account exists, an email is on its way. Check the spam folder too.",
+      "auth.newPassTitle": "New password",
+      "auth.newPassLead": "Choose a new password for your account.",
+      "auth.newPass": "New password", "auth.newPass2": "Repeat the password",
+      "auth.newPassSave": "Save the password",
+      "auth.errPassMatch": "The two passwords are not the same.",
+      "auth.newPassDone": "Password changed. You are signed in.",
+      "auth.backToLogin": "Back to sign in",
+      "auth.linkBad": "That link has expired. Ask for a new one.",
       "sync.title": "Sync", "sync.off": "No account", "sync.idle": "Ready",
       "sync.syncing": "Syncing…", "sync.ok": "Up to date", "sync.error": "Sync failed",
       "sync.offline": "Offline, waiting", "sync.now": "Sync now",
@@ -414,7 +450,7 @@
       "sync.errLimit": "Too many attempts. Try again in a minute.",
       "sync.errNet": "No connection to the server. Try again when the network is back.",
       "sync.note": "Your data stays readable offline on this device.",
-      "sync.account": "Account"
+      "sync.account": "Account", "sync.expired": "Session expired. Sign in again to resume sync."
     }
   };
   ['fr', 'ar', 'en'].forEach(function (l) {
