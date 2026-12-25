@@ -597,7 +597,7 @@
   ACT.priceTrade = function (b) { priceFilter.trade = b.getAttribute('data-t'); viewPrices(); };
 
   function itemSheet(it) {
-    var isNew = !it;
+    var isNew = !it || !(S.prices || []).some(function (x) { return x.id === it.id; });
     it = it || { id: uid('it'), trade: (priceFilter.trade || D.trades[0].id), cat: 'other', name: { fr: '', ar: '', en: '' }, unit: 'u', mat: 0, lab: 0, src: 'custom' };
     sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(isNew ? t('lib.newItem') : t('lib.editItem')) + '</h3>' +
       '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
