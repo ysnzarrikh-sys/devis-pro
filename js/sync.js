@@ -11,7 +11,7 @@
   };
   var SESS = 'devispro.session.v1';
   var META = 'devispro.syncmeta.v1';
-  var COLL = ['customers', 'quotes'];
+  var COLL = ['customers', 'quotes', 'prices', 'trades', 'templates'];
   var DOC_KEY = 'state';
 
   var st = { status: 'off', at: 0, error: '', busy: false, expired: false };
@@ -249,13 +249,13 @@
     if (!state.company) { m.at.company = 0; m.at.companySig = coSig; }
     else if (!m.at.company || m.at.companySig !== coSig) { m.at.company = now; m.at.companySig = coSig; }
     write(META, m);
-    return {
+    var payload = {
       company: state.company || null,
       companyAt: m.at.company || 0,
-      customers: state.customers || [],
-      quotes: state.quotes || [],
       del: state.del || {}
     };
+    COLL.forEach(function (c) { payload[c] = state[c] || []; });
+    return payload;
   }
 
   /* ---------- fusion ---------- */
@@ -289,10 +289,9 @@
     var out = {
       company: local.company,
       companyAt: local.companyAt,
-      customers: local.customers,
-      quotes: local.quotes,
       del: local.del || {}
     };
+    COLL.forEach(function (c) { out[c] = local[c] || []; });
     if (remote.companyAt && remote.companyAt > (local.companyAt || 0)) {
       out.company = remote.company || null;
       out.companyAt = remote.companyAt;
