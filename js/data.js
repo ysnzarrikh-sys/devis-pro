@@ -3,7 +3,7 @@
   var D = {};
 
   D.units = ['m2', 'm3', 'ml', 'm', 'kg', 'u', 'pc', 'h', 'day', 'forfait', 'ens', 'l', 'sac'];
-  D.cats = ['prep', 'demo', 'struct', 'plumb', 'elec', 'finish', 'paint', 'clean', 'other'];
+  D.cats = ['prep', 'demo', 'struct', 'plumb', 'elec', 'cctv', 'it', 'finish', 'paint', 'clean', 'other'];
   D.templates = ['modern', 'premium', 'classic', 'luxury', 'corporate'];
   D.langs = ['fr', 'ar', 'en'];
   D.currencies = ['MAD', 'EUR', 'USD'];
@@ -24,7 +24,9 @@
     { id: 'renovation', fr: 'Rénovation générale', ar: 'الترميم الشامل', en: 'General renovation' },
     { id: 'landscaping', fr: 'Espaces verts', ar: 'الحدائق', en: 'Landscaping' },
     { id: 'cleaning', fr: 'Nettoyage & maintenance', ar: 'التنظيف والصيانة', en: 'Cleaning & maintenance' },
-    { id: 'welding', fr: 'Soudure & métallerie', ar: 'الحدادة', en: 'Welding & metalwork' }
+    { id: 'welding', fr: 'Soudure & métallerie', ar: 'الحدادة', en: 'Welding & metalwork' },
+    { id: 'cctv', fr: 'Caméras de surveillance', ar: 'كاميرات المراقبة', en: 'CCTV & surveillance' },
+    { id: 'itnet', fr: 'Informatique & Réseau', ar: 'المعلوميات والشبكات', en: 'IT & networking' }
   ];
 
   /* Bibliothèque de prix INDICATIVE — Casablanca, décembre 2026, en DH HT.
@@ -131,8 +133,53 @@
     { trade: 'waterproof', cat: 'prep', fr: 'Isolation thermique sous dalle (m²)', ar: 'عزل حراري تحت البلاطة (م²)', en: 'Thermal insulation under slab (per m²)', unit: 'm2', mat: 60, lab: 40 },
 
     { trade: 'plumbing', cat: 'plumb', fr: 'Remplacement colonne d\'eau (ml)', ar: 'تبديل عمود الماء (م.ط)', en: 'Water riser replacement (per m)', unit: 'ml', mat: 65, lab: 90 },
-    { trade: 'electrical', cat: 'elec', fr: 'Mise à la terre générale (forfait)', ar: 'التأريث العام (جزافي)', en: 'Main earthing (lump sum)', unit: 'forfait', mat: 650, lab: 900 }
+    { trade: 'electrical', cat: 'elec', fr: 'Mise à la terre générale (forfait)', ar: 'التأريث العام (جزافي)', en: 'Main earthing (lump sum)', unit: 'forfait', mat: 650, lab: 900 },
 
+    /* --- vidéosurveillance (Zytech) : prix indicatifs Casablanca, décembre 2026, en DH HT --- */
+    { trade: 'cctv', cat: 'cctv', fr: 'Caméra intérieure dôme 2 MP (fournie posée)', ar: 'كاميرا داخلية دوم 2 ميغابيكسل (مواد وتركيب)', en: 'Indoor dome camera 2 MP (supplied and fitted)', unit: 'u', mat: 320, lab: 120 },
+    { trade: 'cctv', cat: 'cctv', fr: 'Caméra extérieure balle 4 MP IP66 (fournie posée)', ar: 'كاميرا خارجية 4 ميغابيكسل IP66 (مواد وتركيب)', en: 'Outdoor bullet camera 4 MP IP66 (supplied and fitted)', unit: 'u', mat: 480, lab: 150 },
+    { trade: 'cctv', cat: 'cctv', fr: 'Enregistreur NVR 8 canaux (fourni configuré)', ar: 'مسجل NVR 8 قنوات (مواد وإعداد)', en: 'NVR recorder 8 channels (supplied and configured)', unit: 'u', mat: 950, lab: 200 },
+    { trade: 'cctv', cat: 'cctv', fr: 'Disque dur surveillance 1 To', ar: 'قرص صلب للمراقبة 1 تيرابايت', en: 'Surveillance hard disk 1 TB', unit: 'u', mat: 420, lab: 0 },
+    { trade: 'cctv', cat: 'cctv', fr: 'Câblage UTP cat 6 (ml posé, gaine comprise)', ar: 'كابل UTP cat 6 (م.ط مركب مع القناة)', en: 'UTP cat 6 cabling (per m fitted, conduit included)', unit: 'ml', mat: 7, lab: 6 },
+    { trade: 'cctv', cat: 'cctv', fr: 'Alimentation 12 V 5 A avec boîtier', ar: 'مغذي 12 فولط 5 أمبير مع الصندوق', en: '12 V 5 A power supply with box', unit: 'u', mat: 180, lab: 60 },
+    { trade: 'cctv', cat: 'cctv', fr: 'Configuration, application mobile et remise des accès', ar: 'الإعداد، تطبيق الهاتف وتسليم الحسابات', en: 'Configuration, mobile app and handover of access', unit: 'forfait', mat: 0, lab: 450 },
+    { trade: 'cctv', cat: 'cctv', fr: 'Visite d\'entretien et nettoyage des caméras', ar: 'زيارة صيانة وتنظيف الكاميرات', en: 'Maintenance visit and camera cleaning', unit: 'u', mat: 0, lab: 250 }
+    /* --- informatique & réseau (switchs, caméras, mesures) : prix indicatifs Casablanca, décembre 2026, en DH HT --- */,
+    { trade: 'itnet', cat: 'it', fr: 'Switch 8 ports Gigabit (fourni configuré)', ar: 'سويتش 8 منافذ غيغابيت (مواد وتشغيل)', en: '8-port Gigabit switch (supplied, configured)', unit: 'u', mat: 380, lab: 150 },
+    { trade: 'itnet', cat: 'it', fr: 'Switch 16 ports Gigabit (fourni configuré)', ar: 'سويتش 16 منفذ غيغابيت (مواد وتشغيل)', en: '16-port Gigabit switch (supplied, configured)', unit: 'u', mat: 750, lab: 180 },
+    { trade: 'itnet', cat: 'it', fr: 'Switch 24 ports Gigabit (fourni configuré)', ar: 'سويتش 24 منفذ غيغابيت (مواد وتشغيل)', en: '24-port Gigabit switch (supplied, configured)', unit: 'u', mat: 1250, lab: 200 },
+    { trade: 'itnet', cat: 'it', fr: 'Switch PoE 8 ports (alimentation caméras)', ar: 'سويتش PoE 8 منافذ (تغذية الكاميرات)', en: '8-port PoE switch (powers cameras)', unit: 'u', mat: 850, lab: 200 },
+    { trade: 'itnet', cat: 'it', fr: 'Switch PoE 16 ports', ar: 'سويتش PoE 16 منفذ', en: '16-port PoE switch', unit: 'u', mat: 1650, lab: 250 },
+    { trade: 'itnet', cat: 'it', fr: 'Switch PoE 24 ports', ar: 'سويتش PoE 24 منفذ', en: '24-port PoE switch', unit: 'u', mat: 2600, lab: 300 },
+    { trade: 'itnet', cat: 'it', fr: 'Petit rack mural 9U (avec bandeau et prises)', ar: 'راك حائطي صغير 9U (مع اللوحة والمقابس)', en: 'Small 9U wall rack (with patch panel and sockets)', unit: 'u', mat: 650, lab: 250 },
+    { trade: 'itnet', cat: 'it', fr: 'Caméra dôme intérieure IP 4 MP (fournie posée)', ar: 'كاميرا دوم داخلية IP 4 ميغابيكسل (مواد وتركيب)', en: 'Indoor dome IP camera 4 MP (supplied, fitted)', unit: 'u', mat: 480, lab: 150 },
+    { trade: 'itnet', cat: 'it', fr: 'Caméra dôme extérieure IP 4 MP IP67', ar: 'كاميرا دوم خارجية IP 4 ميغابيكسل IP67', en: 'Outdoor dome IP camera 4 MP IP67', unit: 'u', mat: 620, lab: 180 },
+    { trade: 'itnet', cat: 'it', fr: 'Caméra bullet 4 MP IP66', ar: 'كاميرا بوليت 4 ميغابيكسل IP66', en: 'Bullet camera 4 MP IP66', unit: 'u', mat: 580, lab: 170 },
+    { trade: 'itnet', cat: 'it', fr: 'Caméra PTZ 4 MP (zoom optique 4x)', ar: 'كاميرا PTZ 4 ميغابيكسل (زوم بصري 4x)', en: 'PTZ camera 4 MP (4x optical zoom)', unit: 'u', mat: 2200, lab: 350 },
+    { trade: 'itnet', cat: 'it', fr: 'Caméra IP 4 MP ONVIF (générique)', ar: 'كاميرا IP 4 ميغابيكسل ONVIF (عادية)', en: 'IP camera 4 MP ONVIF (generic)', unit: 'u', mat: 450, lab: 140 },
+    { trade: 'itnet', cat: 'it', fr: 'Caméra IP 8 MP 4K', ar: 'كاميرا IP 8 ميغابيكسل 4K', en: 'IP camera 8 MP 4K', unit: 'u', mat: 980, lab: 200 },
+    { trade: 'itnet', cat: 'it', fr: 'Caméra analogique HD 1080p (AHD)', ar: 'كاميرا أنالوج HD 1080p (AHD)', en: 'Analog HD camera 1080p (AHD)', unit: 'u', mat: 260, lab: 110 },
+    { trade: 'itnet', cat: 'it', fr: 'Caméra sans fil Wi-Fi 3 MP', ar: 'كاميرا لاسلكية Wi-Fi 3 ميغابيكسل', en: 'Wireless Wi-Fi camera 3 MP', unit: 'u', mat: 420, lab: 130 },
+    { trade: 'itnet', cat: 'it', fr: 'Enregistreur NVR 8 canaux (fourni configuré)', ar: 'مسجل NVR 8 قنوات (مواد وتشغيل)', en: '8-channel NVR (supplied, configured)', unit: 'u', mat: 950, lab: 200 },
+    { trade: 'itnet', cat: 'it', fr: 'Enregistreur NVR 16 canaux', ar: 'مسجل NVR 16 قناة', en: '16-channel NVR', unit: 'u', mat: 1650, lab: 250 },
+    { trade: 'itnet', cat: 'it', fr: 'Enregistreur DVR 8 canaux AHD', ar: 'مسجل DVR 8 قنوات AHD', en: '8-channel DVR AHD', unit: 'u', mat: 780, lab: 200 },
+    { trade: 'itnet', cat: 'it', fr: 'Disque dur surveillance 1 To', ar: 'قرص صلب للمراقبة 1 تيرابايت', en: 'Surveillance hard disk 1 TB', unit: 'u', mat: 420, lab: 0 },
+    { trade: 'itnet', cat: 'it', fr: 'Disque dur surveillance 2 To', ar: 'قرص صلب للمراقبة 2 تيرابايت', en: 'Surveillance hard disk 2 TB', unit: 'u', mat: 620, lab: 0 },
+    { trade: 'itnet', cat: 'it', fr: 'Disque dur surveillance 4 To', ar: 'قرص صلب للمراقبة 4 تيرابايت', en: 'Surveillance hard disk 4 TB', unit: 'u', mat: 980, lab: 0 },
+    { trade: 'itnet', cat: 'it', fr: 'Câble réseau Cat6 (ml posé, gaine comprise)', ar: 'كابل شبكة Cat6 (م.ط مع التركيب والقناة)', en: 'Cat6 network cable (per m, fitted, conduit included)', unit: 'ml', mat: 7, lab: 6 },
+    { trade: 'itnet', cat: 'it', fr: 'Câble coaxial RG59 (ml posé)', ar: 'كابل كو أكسيال RG59 (م.ط مع التركيب)', en: 'RG59 coaxial cable (per m, fitted)', unit: 'ml', mat: 6, lab: 5 },
+    { trade: 'itnet', cat: 'it', fr: 'Connecteurs RJ45 (lot de 10)', ar: 'موصلات RJ45 (علبة 10)', en: 'RJ45 connectors (pack of 10)', unit: 'u', mat: 45, lab: 20 },
+    { trade: 'itnet', cat: 'it', fr: 'Boîte de dérivation étanche', ar: 'علبة توزيع مضادة للماء', en: 'Waterproof junction box', unit: 'u', mat: 35, lab: 25 },
+    { trade: 'itnet', cat: 'it', fr: 'Goulotte PVC 25 mm (ml posée)', ar: 'قناة PVC 25 مم (م.ط مع التركيب)', en: 'PVC trunking 25 mm (per m, fitted)', unit: 'ml', mat: 12, lab: 10 },
+    { trade: 'itnet', cat: 'it', fr: 'Prise réseau murale RJ45', ar: 'مقبس شبكة حائطي RJ45', en: 'Wall network socket RJ45', unit: 'u', mat: 65, lab: 45 },
+    { trade: 'itnet', cat: 'it', fr: 'Testeur de câble réseau', ar: 'تستر كابل الشبكة', en: 'Network cable tester', unit: 'u', mat: 320, lab: 0 },
+    { trade: 'itnet', cat: 'it', fr: 'Testeur PoE', ar: 'تستر PoE', en: 'PoE tester', unit: 'u', mat: 380, lab: 0 },
+    { trade: 'itnet', cat: 'it', fr: 'Pince de mesure (clamp meter)', ar: 'كلام ميتر (بنسة قياس)', en: 'Clamp meter', unit: 'u', mat: 450, lab: 0 },
+    { trade: 'itnet', cat: 'it', fr: 'Multimètre numérique', ar: 'مالتيميتر رقمي', en: 'Digital multimeter', unit: 'u', mat: 220, lab: 0 },
+    { trade: 'itnet', cat: 'it', fr: 'Pose de caméra (main d\'œuvre seule)', ar: 'تركيب كاميرا (اليد العاملة فقط)', en: 'Camera installation (labour only)', unit: 'u', mat: 0, lab: 120 },
+    { trade: 'itnet', cat: 'it', fr: 'Tirage de câble (main d\'œuvre au mètre)', ar: 'سحب الكابل (اليد العاملة بالمتر)', en: 'Cable pulling (labour per metre)', unit: 'ml', mat: 0, lab: 8 },
+    { trade: 'itnet', cat: 'it', fr: 'Configuration et mise en service (NVR + caméras)', ar: 'الإعداد والتشغيل (NVR + الكاميرات)', en: 'Configuration and commissioning (NVR + cameras)', unit: 'forfait', mat: 0, lab: 450 },
+    { trade: 'itnet', cat: 'it', fr: 'Formation du client (1 heure)', ar: 'تكوين الزبون (ساعة)', en: 'Customer training (1 hour)', unit: 'h', mat: 0, lab: 200 }
   ];
 
   /* ---------- exemples ---------- */
