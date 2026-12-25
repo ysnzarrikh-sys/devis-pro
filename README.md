@@ -118,3 +118,18 @@ Un compte (e-mail + mot de passe) permet de retrouver les mêmes devis, clients 
 **WhatsApp.** Un bouton sur le devis et sur la facture ouvre `wa.me` avec le numéro du client (0… devient 212…, les numéros déjà en 212 sont laissés tels quels) et un message prêt dans la langue du document : référence, montant TTC, et la phrase de relance. Aucune API, aucun compte WhatsApp Business, juste un lien.
 
 **Approbation client.** « Approbation » enregistre la date et une note, passe le devis en Accepté et laisse une trace dans l'historique. « Bon d'approbation » produit une page à imprimer ou à envoyer : résumé des lignes, total, acompte, note du client, et deux cadres de signature (client et entreprise) avec la ligne de date.
+
+## Phase 4 (suite) — métiers et catégories depuis la feuille article
+
+**Créer un métier sans quitter l'article.** Dans « Nouvel article », sous le choix du métier, « + Nouveau métier » ouvre trois champs (français, arabe, anglais). On enregistre : le métier est ajouté à la liste, sélectionné dans l'article en cours, et rien de ce qui était déjà tapé n'est perdu. Même chose pour les catégories avec « + Nouvelle catégorie » : les catégories créées apparaissent dans le sélecteur de catégorie de tous les articles. Les deux sont synchronisés (`trades` et `cats` dans `js/sync.js`).
+
+**Sélecteur d'unité et prix.** Inchangés : unité, forfait, jour, m², ml, kg, h, ens, sac (et les autres), prix matériaux et main-d'œuvre toujours modifiables ligne par ligne.
+
+**Bibliothèque livrée.** Deux métiers prêts à l'emploi, prix indicatifs Casablanca, décembre 2026, en DH HT :
+
+- **Caméras de surveillance** (catégorie Vidéosurveillance) : caméra dôme intérieure, caméra extérieure balle, NVR 8 canaux, disque de surveillance 1 To, câblage UTP au mètre, alimentation 12 V, configuration et remise des accès, visite d'entretien.
+- **Informatique & Réseau** (catégorie du même nom) : switchs 8/16/24 ports et PoE 8/16/24, petit rack 9U, caméras dôme intérieure et extérieure, bullet, PTZ, IP 4 MP, IP 8 MP 4K, analogique HD, sans fil ; NVR 8 et 16, DVR 8, disques 1/2/4 To ; câble Cat6 et coaxial au mètre, RJ45, boîte de dérivation, goulotte, prise murale ; testeur de câble, testeur PoE, pince de mesure, multimètre ; et les lignes de main-d'œuvre (pose de caméra, tirage de câble, mise en service, formation du client).
+
+Tout reste modifiable et supprimable comme le reste de la bibliothèque. Le bandeau de l'écran rappelle que les prix sont indicatifs.
+
+**Mise à jour de la bibliothèque.** Les articles livrés avec l'app arrivent chez un utilisateur qui a déjà des données : `seedPrices()` ajoute seulement les articles qu'il n'a jamais eus (`S.seedN` retient le dernier article livré). Ceux qu'il a supprimés ne reviennent pas et ses corrections de prix sont gardées.
