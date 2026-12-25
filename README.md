@@ -100,3 +100,11 @@ Un compte (e-mail + mot de passe) permet de retrouver les mêmes devis, clients 
 **Historique et audit.** Chaque devis garde jusqu'à 40 versions : date, auteur, ce qui a changé (statut, langue, modèle, lignes ajoutées ou retirées, totaux avant/après) et une copie complète du devis à cet instant. Une version peut être restaurée. Les modifications rapprochées (moins d'une minute) sont regroupées pour ne pas noyer l'historique.
 
 **Hors ligne.** Tout ce qui précède vit dans l'état local et se synchronise ensuite : un utilisateur sans compte garde l'application entière, bibliothèque comprise.
+
+## Phase 3 — calculateurs, tableau de bord, assistant
+
+**Calculateurs** (`#/calc`, aussi depuis un devis). Cinq calculs de chantier : surface (longueur × largeur + pertes), peinture (surface, couches, rendement, pots), carrelage (surface, format du carreau, pertes, carreaux par boîte), béton (volume, sacs de 50 kg, sable, gravier, acier) et main-d'œuvre (jours selon le rendement, coût au tarif journalier). Chaque résultat s'ajoute au devis ouvert en une ligne, avec l'unité qui va bien (m², L, boîtes, m³, jours). Les formules sont dans `js/tools-calc.js`, sans DOM, testées séparément.
+
+**Tableau de bord** (`#/dash`). Ce qui est devisé, accepté, facturé, en attente, refusé, en dirhams TTC, plus le bénéfice des devis acceptés et facturés ; puis par mois sur six mois et par client. Nouveau statut **Facturé** ajouté à la liste des statuts de devis.
+
+**Assistant** (`#/assist`, depuis un devis). On décrit le travail en une phrase ; des règles locales lisent les mots-clés de métier et la surface (« 8 m² »), puis proposent des lignes prises dans la bibliothèque de prix de l'utilisateur, quantités pré-remplies. Il ne calcule aucun prix et n'appelle aucun service : aucune clé d'API n'est nécessaire, rien ne sort du téléphone. L'écran le dit : « L'assistant propose, vous décidez » — chaque ligne peut être retirée ou sa quantité changée avant l'ajout.
