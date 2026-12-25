@@ -1088,6 +1088,7 @@
     applyLang();
     var h = location.hash || '';
     if (recoveryMode) { viewNewPass(); return; }
+    if (h === '#/forgot') return viewForgot();
     if (!S.account || S.locked) { viewAuth(); return; }
     if (!S.company && h.indexOf('#/company') !== 0) { viewCompany(); return; }
     if (h.indexOf('#/quote/') === 0) { viewQuote(h.slice(8)); return; }
@@ -1096,7 +1097,6 @@
     if (h === '#/settings') return viewSettings();
     if (h === '#/company') return viewCompany();
     if (h === '#/auth') return viewAuth();
-    if (h === '#/forgot') return viewForgot();
     return viewHome();
   }
 
@@ -1109,6 +1109,10 @@
   if (S.account && !S.account.hash && !S.locked) { S.locked = false; }
   var recTok = null;
   try { recTok = window.DPSync ? window.DPSync.readRecovery() : null; } catch (e) {}
+  if (!recTok && /error=access_denied|error_code=otp_expired/.test(location.hash || '')) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    setTimeout(function () { toast(t('auth.linkBad')); }, 60);
+  }
   if (recTok) {
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
     recoveryMode = true;
