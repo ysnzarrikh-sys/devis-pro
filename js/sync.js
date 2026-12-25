@@ -11,7 +11,7 @@
   };
   var SESS = 'devispro.session.v1';
   var META = 'devispro.syncmeta.v1';
-  var COLL = ['customers', 'quotes', 'invoices', 'prices', 'trades', 'templates'];
+  var COLL = ['customers', 'quotes', 'invoices', 'prices', 'trades', 'templates', 'cats'];
   var DOC_KEY = 'state';
 
   var st = { status: 'off', at: 0, error: '', busy: false, expired: false };
