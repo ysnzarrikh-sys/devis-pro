@@ -22,6 +22,7 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); }
     catch (e) { toast('Stockage plein. Exportez une sauvegarde.'); }
+    if (window.DPSync) { try { window.DPSync.schedule(S); } catch (e) {} }
   }
   function lang() { return S.settings.lang || 'fr'; }
   function t(k, vars) {
@@ -131,10 +132,41 @@
 
   /* ================= AUTH ================= */
   var authTab = 'register';
+  var authMode = 'cloud';
   function viewAuth() {
     setTabs(null); tabbar.hidden = true;
     setTop({ title: '' });
     var L = lang();
+    var cloud = authMode === 'cloud';
+    var reg = authTab === 'register';
+    var body;
+    if (cloud) {
+      body =
+        '<h1>' + esc(reg ? t('auth.cloudTitle') : t('auth.cloudLoginTitle')) + '</h1>' +
+        '<div class="lead">' + esc(t('auth.cloudLead')) + '</div>' +
+        (reg ? '<label class="field"><span>' + esc(t('auth.name')) + '</span><input class="inp" id="aName" autocomplete="name" value="' + esc((S.account && S.account.name) || '') + '"></label>' : '') +
+        '<label class="field"><span>' + esc(t('auth.email')) + '</span><input class="inp" id="aEmail" type="email" inputmode="email" autocomplete="email" value="' + esc((S.account && S.account.email) || (window.DPSync ? window.DPSync.email() : '')) + '"></label>' +
+        '<label class="field"><span>' + esc(t('auth.password')) + '</span><input class="inp" id="aPass" type="password" autocomplete="' + (reg ? 'new-password' : 'current-password') + '"></label>' +
+        '<div class="note">' + esc(t('auth.cloudNote')) + '</div>' +
+        '<button class="btn full" data-act="cloudAuth">' + esc(reg ? t('auth.create') : t('auth.login')) + '</button>' +
+        '<div style="text-align:center;margin-top:14px"><button class="small" style="color:var(--blue);font-weight:600" data-act="switchAuth">' +
+          esc(reg ? t('auth.haveAccount') : t('auth.noAccount')) + '</button></div>' +
+        '<div style="text-align:center;margin-top:6px"><button class="small" style="color:#66738a;font-weight:600" data-act="authMode" data-mode="local">' +
+          esc(t('auth.cloudOff')) + '</button></div>';
+    } else {
+      body =
+        '<h1>' + esc(reg ? t('auth.title') : t('auth.loginTitle')) + '</h1>' +
+        '<div class="lead">' + esc(t('auth.lead')) + '</div>' +
+        (reg ? '<label class="field"><span>' + esc(t('auth.name')) + '</span><input class="inp" id="aName" autocomplete="name" value="' + esc((S.account && S.account.name) || '') + '"></label>' : '') +
+        '<label class="field"><span>' + esc(t('auth.email')) + '</span><input class="inp" id="aEmail" type="email" inputmode="email" autocomplete="email" value="' + esc((S.account && S.account.email) || '') + '"></label>' +
+        '<label class="field"><span>' + esc(t('auth.password')) + '</span><input class="inp" id="aPass" type="password" autocomplete="' + (reg ? 'new-password' : 'current-password') + '"></label>' +
+        '<div class="note">' + esc(t('auth.localNote')) + '</div>' +
+        '<button class="btn full" data-act="doAuth">' + esc(reg ? t('auth.create') : t('auth.login')) + '</button>' +
+        '<div style="text-align:center;margin-top:14px"><button class="small" style="color:var(--blue);font-weight:600" data-act="switchAuth">' +
+          esc(reg ? t('auth.haveAccount') : t('auth.noAccount')) + '</button></div>' +
+        '<div style="text-align:center;margin-top:6px"><button class="small" style="color:#66738a;font-weight:600" data-act="authMode" data-mode="cloud">' +
+          esc(t('auth.modeCloud')) + '</button></div>';
+    }
     view.innerHTML =
       '<div class="authwrap">' +
         '<div class="brand"><div class="mk">' + ic('doc', 22) + '</div>' +
@@ -143,19 +175,46 @@
         '<div class="langpick">' + ['fr', 'ar', 'en'].map(function (l) {
           return '<button data-act="setLang" data-lang="' + l + '" class="' + (L === l ? 'on' : '') + '">' + (l === 'fr' ? 'Français' : l === 'ar' ? 'العربية' : 'English') + '</button>';
         }).join('') + '</div>' +
-        '<h1>' + esc(authTab === 'register' ? t('auth.title') : t('auth.loginTitle')) + '</h1>' +
-        '<div class="lead">' + esc(t('auth.lead')) + '</div>' +
-        (authTab === 'register' ? '<label class="field"><span>' + esc(t('auth.name')) + '</span><input class="inp" id="aName" autocomplete="name" value="' + esc((S.account && S.account.name) || '') + '"></label>' : '') +
-        '<label class="field"><span>' + esc(t('auth.email')) + '</span><input class="inp" id="aEmail" type="email" inputmode="email" autocomplete="email" value="' + esc((S.account && S.account.email) || '') + '"></label>' +
-        '<label class="field"><span>' + esc(t('auth.password')) + '</span><input class="inp" id="aPass" type="password" autocomplete="' + (authTab === 'register' ? 'new-password' : 'current-password') + '"></label>' +
-        '<div class="note">' + esc(t('auth.localNote')) + '</div>' +
-        '<button class="btn full" data-act="doAuth">' + esc(authTab === 'register' ? t('auth.create') : t('auth.login')) + '</button>' +
-        '<button class="btn full ghost" style="margin-top:8px" data-act="demo">' + esc(t('auth.demo')) + '</button>' +
+        '<div class="langpick" style="margin-top:-4px">' +
+          '<button data-act="authMode" data-mode="cloud" class="' + (cloud ? 'on' : '') + '">' + esc(t('auth.modeCloud')) + '</button>' +
+          '<button data-act="authMode" data-mode="local" class="' + (cloud ? '' : 'on') + '">' + esc(t('auth.modeLocal')) + '</button>' +
+        '</div>' +
+        body +
+        '<button class="btn full ghost" style="margin-top:12px" data-act="demo">' + esc(t('auth.demo')) + '</button>' +
         '<div class="tiny muted" style="text-align:center;margin-top:6px">' + esc(t('auth.demoHint')) + '</div>' +
-        '<div style="text-align:center;margin-top:14px"><button class="small" style="color:var(--blue);font-weight:600" data-act="switchAuth">' +
-          esc(authTab === 'register' ? t('auth.haveAccount') : t('auth.noAccount')) + '</button></div>' +
       '</div>';
   }
+  ACT.authMode = function (b) { authMode = b.getAttribute('data-mode'); route(); };
+  ACT.cloudAuth = function () {
+    var email = ($('aEmail').value || '').trim().toLowerCase();
+    var pass = $('aPass').value || '';
+    var nm = $('aName') ? ($('aName').value || '').trim() : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast(t('auth.errEmail'));
+    if (pass.length < 6) return toast(t('auth.errPass6'));
+    if (authTab === 'register' && !nm) return toast(t('auth.errName'));
+    if (!window.DPSync) return toast(t('sync.errNet'));
+    toast(t('sync.working'));
+    var p = authTab === 'register' ? DPSync.signUp(email, pass, nm) : DPSync.signIn(email, pass);
+    p.then(function (r) {
+      if (!r.ok) {
+        if (r.code === 'exists') return toast(t('sync.errExists'));
+        if (r.code === 'bad') return toast(t('auth.wrong'));
+        if (r.code === 'confirm') return toast(t('sync.errConfirm'));
+        if (r.code === 'limit') return toast(t('sync.errLimit'));
+        return toast(t('sync.errNet'));
+      }
+      S.account = S.account || {};
+      S.account.email = email;
+      S.account.name = nm || DPSync.name() || S.account.name || email;
+      S.account.cloud = true;
+      S.locked = false;
+      save();
+      toast(t('sync.syncing'));
+      return DPSync.sync(S).then(function () {
+        if (S.company) go('#/home'); else { route(); }
+      });
+    });
+  };
   ACT.setLang = function (b) { S.settings.lang = b.getAttribute('data-lang'); save(); applyLang(); route(); };
   ACT.switchAuth = function () { authTab = authTab === 'register' ? 'login' : 'register'; route(); };
   ACT.demo = function () {
@@ -881,11 +940,20 @@
           '<button class="btn danger" data-act="wipe">' + esc(t('settings.wipe')) + '</button>' +
         '</div>' +
         '<input type="file" id="restoreFile" accept="application/json,.json" hidden></div>' +
+      '<div class="card tight"><div class="row between"><b class="small">' + esc(t('sync.title')) + '</b>' +
+        (window.DPSync && window.DPSync.signedIn()
+          ? '<button class="btn sm ghost" data-act="cloudSignOut">' + esc(t('sync.signOut')) + '</button>'
+          : '<button class="small" style="color:var(--blue);font-weight:600" data-act="openCloud">' + esc(t('sync.account')) + '</button>') + '</div>' +
+        '<div class="small muted" style="margin-top:6px">' + esc(syncLine()) + '</div>' +
+        '<div class="tiny" style="margin-top:4px;color:#66738a">' + esc(t('sync.note')) + '</div>' +
+        (window.DPSync && window.DPSync.signedIn()
+          ? '<button class="btn ghost" style="margin-top:9px" data-act="syncNow">' + esc(t('sync.now')) + '</button>' : '') +
+      '</div>' +
       '<div class="card tight"><div class="row between"><b class="small">' + esc(t('settings.account')) + '</b>' +
         '<button class="btn sm ghost" data-act="logout">' + ic('logout', 17) + ' ' + esc(t('auth.logout')) + '</button></div>' +
         '<div class="small muted" style="margin-top:6px">' + esc((S.account && S.account.name) || '') + ' · ' + esc((S.account && S.account.email) || '') + '</div>' +
         (S.account && S.account.demo ? '<div class="tiny" style="color:var(--amber);margin-top:4px">' + esc(t('settings.demoHint')) + '</div>' : '') + '</div>' +
-      '<div class="tiny muted" style="text-align:center;padding:10px 0 24px">DEVIS PRO · phase 1 · ' + esc(S.quotes.length + ' ' + t('nav.quotes').toLowerCase() + ' · ' + S.customers.length + ' ' + t('nav.clients').toLowerCase()) + '</div>';
+      '<div class="tiny muted" style="text-align:center;padding:10px 0 24px">DEVIS PRO · phase 2 · ' + esc(S.quotes.length + ' ' + t('nav.quotes').toLowerCase() + ' · ' + S.customers.length + ' ' + t('nav.clients').toLowerCase()) + '</div>';
     view.querySelectorAll('[data-st]').forEach(function (inp) {
       var h = function () {
         var k = inp.getAttribute('data-st');
@@ -928,7 +996,33 @@
     if (!confirm(t('settings.wipeQ'))) return;
     localStorage.removeItem(KEY); S = blank(); save(); toast(t('toast.wiped')); go('#/auth');
   };
-  ACT.logout = function () { S.locked = true; save(); authTab = 'login'; go('#/auth'); };
+  ACT.logout = function () { S.locked = true; save(); authTab = 'login'; authMode = (S.account && S.account.hash) ? 'local' : 'cloud'; go('#/auth'); };
+
+  /* ---------- phase 2 : compte et synchronisation ---------- */
+  function syncLine() {
+    if (!window.DPSync) return '';
+    var st = window.DPSync.status();
+    if (!window.DPSync.signedIn()) return t('sync.off');
+    var map = { off: t('sync.off'), idle: t('sync.idle'), syncing: t('sync.syncing'), ok: t('sync.ok'), error: t('sync.error'), offline: t('sync.offline') };
+    var s = (window.DPSync.email() || '') + ' · ' + (map[st.status] || '');
+    if (st.at && st.status === 'ok') s += ' · ' + t('sync.last') + ' ' + new Date(st.at).toLocaleTimeString();
+    if (st.status === 'error' && st.error) s += ' (' + st.error + ')';
+    return s;
+  }
+  ACT.openCloud = function () { authMode = 'cloud'; authTab = 'register'; S.locked = true; go('#/auth'); };
+  ACT.syncNow = function () {
+    if (!window.DPSync || !window.DPSync.signedIn()) return toast(t('sync.off'));
+    toast(t('sync.syncing'));
+    window.DPSync.sync(S).then(function (r) {
+      if (r) { route(); toast(t('sync.ok')); } else { route(); toast(t('sync.error')); }
+    });
+  };
+  ACT.cloudSignOut = function () {
+    if (!window.DPSync) return;
+    window.DPSync.signOut();
+    if (S.account) S.account.cloud = false;
+    save(); route(); toast(t('sync.off'));
+  };
 
   /* ================= ROUTEUR ================= */
   function route() {
@@ -951,7 +1045,20 @@
   }
 
   applyLang();
+  if (S.account && !S.account.hash && !S.locked) { S.locked = false; }
   route();
+
+  /* phase 2 : au démarrage, si un compte est connecté, on synchronise en arrière-plan */
+  if (window.DPSync) {
+    window.DPSync.applyHook(function (next, changed) {
+      S = next;
+      try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+      var el = document.activeElement;
+      var typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '');
+      if (changed && !typing) route();
+    });
+    if (window.DPSync.signedIn() && S.account) window.DPSync.boot(S);
+  }
 
   /* ?doc=<id> ouvre directement le document (impression / lien local) */
   try {

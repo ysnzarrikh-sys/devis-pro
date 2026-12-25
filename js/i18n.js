@@ -360,5 +360,66 @@
     "tpl.corporate": "Corporate"
   };
 
+  /* phase 2 : comptes et synchronisation */
+  var EXTRA = {
+    fr: {
+      "auth.modeCloud": "Compte (synchronisé)", "auth.modeLocal": "Cet appareil",
+      "auth.cloudTitle": "Créer votre compte", "auth.cloudLoginTitle": "Se connecter",
+      "auth.cloudLead": "Vos devis et vos clients sur le téléphone et sur l'ordinateur.",
+      "auth.cloudNote": "Le compte sert à retrouver vos données sur un autre appareil. Hors ligne, l'application continue de marcher.",
+      "auth.cloudOff": "Sans compte : tout reste sur cet appareil.",
+      "auth.errPass6": "Le mot de passe doit faire au moins 6 caractères.",
+      "sync.title": "Synchronisation", "sync.off": "Pas de compte", "sync.idle": "Prêt",
+      "sync.syncing": "Synchronisation…", "sync.ok": "À jour", "sync.error": "Échec de la synchronisation",
+      "sync.offline": "Hors ligne, en attente", "sync.now": "Synchroniser maintenant",
+      "sync.signOut": "Se déconnecter du compte", "sync.last": "Dernière :", "sync.working": "Connexion…",
+      "sync.errExists": "Ce compte existe déjà. Utilisez « Se connecter ».",
+      "sync.errConfirm": "Confirmez l'e-mail reçu, puis connectez-vous.",
+      "sync.errLimit": "Trop de tentatives. Réessayez dans une minute.",
+      "sync.errNet": "Pas de connexion au serveur. Réessayez quand le réseau revient.",
+      "sync.note": "Vos données restent lisibles hors ligne sur cet appareil.",
+      "sync.account": "Compte"
+    },
+    ar: {
+      "auth.modeCloud": "حساب (متزامن)", "auth.modeLocal": "هذا الجهاز",
+      "auth.cloudTitle": "أنشئ حسابك", "auth.cloudLoginTitle": "الدخول",
+      "auth.cloudLead": "الديفيات والزبناء ديالك فالتليفون وفالحاسوب.",
+      "auth.cloudNote": "الحساب باش تلقى المعطيات ديالك فالجهاز الآخر. بلا أنترنت التطبيق كيبقى خدام.",
+      "auth.cloudOff": "بلا حساب: كلشي كيبقى فهاد الجهاز.",
+      "auth.errPass6": "كلمة السر خاصها 6 حروف على الأقل.",
+      "sync.title": "المزامنة", "sync.off": "بلا حساب", "sync.idle": "واجد",
+      "sync.syncing": "جاري التزامن…", "sync.ok": "محين", "sync.error": "المزامنة ما نجحتش",
+      "sync.offline": "بلا أنترنت، غادي يتزامن من بعد", "sync.now": "زامن دابا",
+      "sync.signOut": "خرج من الحساب", "sync.last": "آخر مرة:", "sync.working": "جاري الدخول…",
+      "sync.errExists": "هاد الحساب كاين. استعمل « الدخول ».",
+      "sync.errConfirm": "أكد الإيميل اللي وصلك، من بعد دخل.",
+      "sync.errLimit": "محاولات كثيرة. عاود من بعد دقيقة.",
+      "sync.errNet": "ما كاينش اتصال بالسيرفر. عاود منين ترجع الشبكة.",
+      "sync.note": "المعطيات كيبقاو مقروءة بلا أنترنت فهاد الجهاز.",
+      "sync.account": "الحساب"
+    },
+    en: {
+      "auth.modeCloud": "Account (synced)", "auth.modeLocal": "This device",
+      "auth.cloudTitle": "Create your account", "auth.cloudLoginTitle": "Sign in",
+      "auth.cloudLead": "Your quotes and customers on your phone and your computer.",
+      "auth.cloudNote": "The account is what finds your data on another device. Offline, the app keeps working.",
+      "auth.cloudOff": "No account: everything stays on this device.",
+      "auth.errPass6": "The password needs at least 6 characters.",
+      "sync.title": "Sync", "sync.off": "No account", "sync.idle": "Ready",
+      "sync.syncing": "Syncing…", "sync.ok": "Up to date", "sync.error": "Sync failed",
+      "sync.offline": "Offline, waiting", "sync.now": "Sync now",
+      "sync.signOut": "Sign out of the account", "sync.last": "Last:", "sync.working": "Signing in…",
+      "sync.errExists": "That account exists. Use Sign in.",
+      "sync.errConfirm": "Confirm the email you received, then sign in.",
+      "sync.errLimit": "Too many attempts. Try again in a minute.",
+      "sync.errNet": "No connection to the server. Try again when the network is back.",
+      "sync.note": "Your data stays readable offline on this device.",
+      "sync.account": "Account"
+    }
+  };
+  ['fr', 'ar', 'en'].forEach(function (l) {
+    Object.keys(EXTRA[l]).forEach(function (k) { if (!D[l][k]) D[l][k] = EXTRA[l][k]; });
+  });
+
   root.DPI18N = D;
 })(typeof self !== 'undefined' ? self : this);
