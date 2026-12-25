@@ -14,7 +14,7 @@
   var COLL = ['customers', 'quotes'];
   var DOC_KEY = 'state';
 
-  var st = { status: 'off', at: 0, error: '', busy: false };
+  var st = { status: 'off', at: 0, error: '', busy: false, expired: false };
   var subs = [];
   var onApply = null;
   var timer = null;
@@ -44,6 +44,7 @@
   function name() { var s = session(); return (s && s.user && s.user.user_metadata && s.user.user_metadata.name) || ''; }
 
   function storeSession(b) {
+    st.expired = false;
     write(SESS, {
       access_token: b.access_token,
       refresh_token: b.refresh_token,
@@ -55,6 +56,7 @@
     var s = session();
     write(SESS, null);
     write(META, null);
+    st.expired = false;
     setStatus('off');
     if (s && s.access_token) {
       fetch(CFG.url + '/auth/v1/logout', {
@@ -134,7 +136,13 @@
         body: opts.body ? JSON.stringify(opts.body) : undefined
       }).then(function (r) {
         return r.text().then(function (t) {
-          if (!r.ok) { var e = new Error('rest-' + r.status); e.code = r.status; e.detail = t; throw e; }
+          if (!r.ok) {
+            var e = new Error('rest-' + r.status);
+            e.code = r.status;
+            e.detail = t;
+            if (r.status === 401) deadSession();
+            throw e;
+          }
           return t ? JSON.parse(t) : null;
         });
       });
@@ -151,6 +159,66 @@
       method: 'POST',
       prefer: 'resolution=merge-duplicates,return=minimal',
       body: [{ key: DOC_KEY, data: payload, updated_at: new Date().toISOString() }]
+    });
+  }
+
+  /* ---------- mot de passe oublié ---------- */
+  function recover(mail, redirectTo) {
+    var q = redirectTo ? '?redirect_to=' + encodeURIComponent(redirectTo) : '';
+    return post('/auth/v1/recover' + q, { email: mail }).then(function (res) {
+      return res.ok ? { ok: true } : { ok: false, code: errText(res) };
+    });
+  }
+
+  /* le lien de réinitialisation revient avec le jeton dans le fragment de l'URL */
+  function readRecovery() {
+    var src = '';
+    if (location.hash && location.hash.indexOf('access_token=') >= 0) src = location.hash.slice(1);
+    else if (location.search && location.search.indexOf('access_token=') >= 0) src = location.search.slice(1);
+    if (!src) return null;
+    var o = {};
+    src.split('&').forEach(function (kv) {
+      var i = kv.indexOf('=');
+      if (i < 0) return;
+      o[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1));
+    });
+    if (o.type !== 'recovery' || !o.access_token) return null;
+    return o;
+  }
+
+  function adoptRecovery(tok) {
+    return fetch(CFG.url + '/auth/v1/user', { headers: { 'apikey': CFG.key, 'Authorization': 'Bearer ' + tok.access_token } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (u) {
+        if (!u || !u.id) return false;
+        st.expired = false;
+        write(SESS, {
+          access_token: tok.access_token,
+          refresh_token: tok.refresh_token || '',
+          expires_at: Date.now() + (Number(tok.expires_in || 3600) * 1000),
+          user: u
+        });
+        setStatus('idle');
+        return true;
+      })
+      .catch(function () { return false; });
+  }
+
+  function setPassword(pass) {
+    return token().then(function (tok) {
+      if (!tok) return { ok: false, code: 'no-session' };
+      return fetch(CFG.url + '/auth/v1/user', {
+        method: 'PUT',
+        headers: { 'apikey': CFG.key, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass })
+      }).then(function (r) {
+        return r.text().then(function (t) {
+          if (r.ok) return { ok: true };
+          var b = {};
+          try { b = JSON.parse(t); } catch (e) {}
+          return { ok: false, code: errText({ status: r.status, body: b }) };
+        });
+      });
     });
   }
 
@@ -265,6 +333,15 @@
     return out;
   }
 
+  /* session morte : jeton refusé, ou compte supprimé côté serveur (clé étrangère 23503) */
+  function deadSession() {
+    write(SESS, null);
+    write(META, null);
+    st.expired = true;
+    st.busy = false;
+    setStatus('off');
+  }
+
   /* ---------- synchronisation ---------- */
   function sync(state) {
     if (!signedIn()) { setStatus('off'); return Promise.resolve(null); }
@@ -281,12 +358,14 @@
       absorb(merged);
       return (same ? Promise.resolve(null) : push(merged)).then(function () {
         st.busy = false;
+        st.expired = false;
         setStatus('ok');
         if (onApply) onApply(out, JSON.stringify([out.company, out.customers, out.quotes]) !== before);
         return out;
       });
     }).catch(function (e) {
       st.busy = false;
+      if (e && (e.code === 401 || (e.code === 409 && /23503/.test(String(e.detail || ''))))) { deadSession(); return null; }
       if (e && e.code === 'no-session') setStatus('off');
       else setStatus('error', e);
       return null;
@@ -321,6 +400,10 @@
     sync: sync,
     schedule: schedule,
     boot: boot,
+    recover: recover,
+    readRecovery: readRecovery,
+    adoptRecovery: adoptRecovery,
+    setPassword: setPassword,
     merge: merge
   };
 })(typeof window !== 'undefined' ? window : this);
