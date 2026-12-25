@@ -11,7 +11,7 @@
 
   /* ---------- état ---------- */
   var S = load();
-  function blank() { return { v: 1, account: null, company: null, customers: [], quotes: [], settings: { lang: 'fr' } }; }
+  function blank() { return { v: 1, account: null, company: null, customers: [], quotes: [], invoices: [], settings: { lang: 'fr' } }; }
   function load() {
     try {
       var raw = JSON.parse(localStorage.getItem(KEY));
@@ -493,6 +493,7 @@
   function viewQuotes() {
     setTabs('quotes');
     setTop({ title: t('quotes.title'), right: '<button class="iconbtn" data-act="newQuote">' + ic('plus', 20) + '</button>' });
+    var invN = (S.invoices || []).length;
     var all = S.quotes.slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
     var counts = { all: all.length };
     ['draft', 'sent', 'accepted', 'invoiced', 'rejected'].forEach(function (s) { counts[s] = all.filter(function (q) { return q.status === s; }).length; });
@@ -503,6 +504,7 @@
         return '<button class="btn sm ' + (qFilter === s ? '' : 'ghost') + '" data-act="qFilter" data-s="' + s + '" style="flex:none">' +
           esc(s === 'all' ? t('common.all') : t('status.' + s)) + ' <span class="tiny" style="opacity:.7">' + counts[s] + '</span></button>';
       }).join('') + '</div>' +
+      '<button class="btn ghost full" style="margin:4px 0 12px" data-go="#/invoices">' + ic('print', 17) + ' ' + esc(t('inv.title')) + ' (' + invN + ')</button>' +
       (list.length ? list.map(quoteRow).join('') :
         '<div class="empty"><div class="ico">' + ic('doc', 24) + '</div><b>' + esc(t('quotes.empty')) + '</b><div class="small" style="margin-top:6px">' + esc(t('quotes.emptyHint')) + '</div>' +
         '<button class="btn" style="margin-top:16px" data-act="newQuote">' + esc(t('quotes.new')) + '</button></div>');
@@ -845,6 +847,15 @@
         '<button class="btn sm ghost grow" data-go="#/calc/' + q.id + '">' + ic('gear', 16) + ' ' + esc(t('calc.title')) + '</button>' +
         '<button class="btn sm ghost grow" data-go="#/assist/' + q.id + '">' + ic('doc', 16) + ' ' + esc(t('asst.title')) + '</button>' +
       '</div>' +
+      '<div class="btnrow">' +
+        '<button class="btn sm ghost grow" data-act="newInvoice" data-id="' + q.id + '">' + ic('print', 16) + ' ' + esc(t('inv.create')) + '</button>' +
+        '<button class="btn sm ghost grow" data-act="waQuote" data-id="' + q.id + '">' + ic('share', 16) + ' WhatsApp</button>' +
+      '</div>' +
+      '<div class="btnrow">' +
+        '<button class="btn sm ghost grow" data-act="approveQuote" data-id="' + q.id + '">' + ic('doc', 16) + ' ' + esc(t('appr.title')) + '</button>' +
+        (q.approved ? '<button class="btn sm ghost grow" data-act="approvalSlip" data-id="' + q.id + '">' + ic('print', 16) + ' ' + esc(t('appr.slip')) + '</button>' : '') +
+      '</div>' +
+      '</div>' +
       '</div>' +
       '<label class="field" style="margin:0"><span>' + esc(t('quotes.notes')) + '</span><textarea class="inp" data-q="notes" rows="2">' + esc((q.notesByLang && q.notesByLang[q.lang || 'fr']) || q.notes) + '</textarea></label>' +
       '</div>';
@@ -979,12 +990,18 @@
     setTabs('home');
     setTop({ title: t('dash.title'), sub: t('dash.sub'), back: true });
     var all = (S.quotes || []).slice();
-    var agg = { quoted: 0, accepted: 0, invoiced: 0, waiting: 0, rejected: 0, count: all.length, profit: 0 };
+    var agg = { quoted: 0, accepted: 0, invoiced: 0, waiting: 0, rejected: 0, count: all.length, profit: 0, cashed: 0, due: 0 };
+    (S.invoices || []).forEach(function (v) {
+      var t2 = invTotals(v);
+      agg.invoiced += t2.x.totalInclTax;
+      agg.cashed += t2.paid;
+      agg.due += t2.due > 0 ? t2.due : 0;
+    });
     all.forEach(function (q) {
       var x = quoteTotal(q);
       agg.quoted += x.totalInclTax;
       if (q.status === 'accepted') { agg.accepted += x.totalInclTax; agg.profit += x.profit; }
-      else if (q.status === 'invoiced') { agg.invoiced += x.totalInclTax; agg.profit += x.profit; }
+      else if (q.status === 'invoiced') { agg.profit += x.profit; }
       else if (q.status === 'sent' || q.status === 'draft') agg.waiting += x.totalInclTax;
       else if (q.status === 'rejected') agg.rejected += x.totalInclTax;
     });
@@ -1019,7 +1036,9 @@
       '<div class="grid2" style="margin-top:10px">' +
         '<div class="kpi"><div class="lbl">' + esc(t('dash.quoted')) + '</div><div class="val">' + money(agg.quoted) + '</div></div>' +
         '<div class="kpi"><div class="lbl">' + esc(t('status.accepted')) + '</div><div class="val">' + money(agg.accepted) + '</div></div>' +
-        '<div class="kpi"><div class="lbl">' + esc(t('status.invoiced')) + '</div><div class="val">' + money(agg.invoiced) + '</div></div>' +
+        '<div class="kpi"><div class="lbl">' + esc(t('inv.billed')) + '</div><div class="val">' + money(agg.invoiced) + '</div></div>' +
+        '<div class="kpi"><div class="lbl">' + esc(t('inv.cashed')) + '</div><div class="val">' + money(agg.cashed) + '</div></div>' +
+        '<div class="kpi"><div class="lbl">' + esc(t('inv.due')) + '</div><div class="val">' + money(agg.due) + '</div></div>' +
         '<div class="kpi"><div class="lbl">' + esc(t('dash.waiting')) + '</div><div class="val">' + money(agg.waiting) + '</div></div>' +
       '</div>' +
       '<div class="small" style="margin-top:10px;color:#2fb37a;font-weight:650">' + esc(t('dash.profit') + ' ') + money(agg.profit) + '</div></div>' +
@@ -1160,6 +1179,283 @@
     assistState.lines = [];
     toast(t('asst.added'));
     go('#/quote/' + target.id);
+  };
+
+  /* ================= WHATSAPP & APPROBATION ================= */
+  function waNumber(phone) {
+    var d = String(phone || '').replace(/[^0-9]/g, '');
+    if (!d) return '';
+    if (d.indexOf('212') === 0) return d;
+    if (d.charAt(0) === '0') return '212' + d.slice(1);
+    if (d.length === 9) return '212' + d;
+    return d;
+  }
+  function waMessage(doc, kind) {
+    var L = doc.lang || 'fr';
+    var cu = customer(doc.customerId) || {};
+    var co = S.company || {};
+    var x = quoteTotal(doc);
+    var cur = co.currency || 'MAD';
+    var amount = C.money(x.totalInclTax, L, cur);
+    var who = cu.company || cu.name || '';
+    if (L === 'ar') {
+      if (kind === 'invoice') return 'السلام عليكم ' + who + '،\nهاد الفاتورة ' + doc.number + ' بمبلغ ' + amount + '.\n' + (co.name || '') + (co.phone ? ' · ' + co.phone : '');
+      return 'السلام عليكم ' + who + '،\nها الديفي ' + doc.number + ' بمبلغ ' + amount + '.\nإلا كان موافق، جاوبني بـ «موافق» و نبداو.\n' + (co.name || '') + (co.phone ? ' · ' + co.phone : '');
+    }
+    if (L === 'en') {
+      if (kind === 'invoice') return 'Hello ' + who + ',\nHere is invoice ' + doc.number + ' for ' + amount + '.\n' + (co.name || '') + (co.phone ? ' · ' + co.phone : '');
+      return 'Hello ' + who + ',\nHere is quote ' + doc.number + ' for ' + amount + '.\nIf you agree, just reply "ok" and we start.\n' + (co.name || '') + (co.phone ? ' · ' + co.phone : '');
+    }
+    if (kind === 'invoice') return 'Bonjour ' + who + ',\nVoici la facture ' + doc.number + ' d\'un montant de ' + amount + '.\n' + (co.name || '') + (co.phone ? ' · ' + co.phone : '');
+    return 'Bonjour ' + who + ',\nVoici le devis ' + doc.number + ' d\'un montant de ' + amount + '.\nSi vous êtes d\'accord, répondez « ok » et nous planifions le chantier.\n' + (co.name || '') + (co.phone ? ' · ' + co.phone : '');
+  }
+  function openWhatsApp(doc, kind) {
+    var cu = customer(doc.customerId) || {};
+    var num = waNumber(cu.phone);
+    if (!num) return toast(t('wa.noPhone'));
+    var url = 'https://wa.me/' + num + '?text=' + encodeURIComponent(waMessage(doc, kind));
+    window.open(url, '_blank');
+  }
+  ACT.waQuote = function (b) { var q = quote(b.getAttribute('data-id')); if (q) openWhatsApp(q, 'quote'); };
+  ACT.waInvoice = function (b) { var v = invoice(b.getAttribute('data-id')); if (v) openWhatsApp(v, 'invoice'); };
+
+  /* approbation du client */
+  ACT.approveQuote = function (b) {
+    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(t('appr.title')) + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      '<label class="field"><span>' + esc(t('appr.date')) + '</span><input class="inp" type="date" id="apprDate" value="' + iso() + '"></label>' +
+      '<label class="field"><span>' + esc(t('appr.note')) + '</span><input class="inp" id="apprNote" placeholder="' + esc(t('appr.notePh')) + '"></label>' +
+      '<button class="btn full" data-act="saveApproval" data-id="' + q.id + '">' + esc(t('appr.save')) + '</button>' +
+      '<div class="tiny muted" style="margin-top:8px">' + esc(t('appr.note2')) + '</div>');
+  };
+  ACT.saveApproval = function (b) {
+    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    q.approved = { at: $('apprDate').value || iso(), note: ($('apprNote').value || '').trim(), by: (S.account && S.account.name) || '' };
+    if (q.status === 'draft' || q.status === 'sent') q.status = 'accepted';
+    logVersion(q, 'approve');
+    save(); closeSheet(); viewQuote(q.id); toast(t('appr.saved'));
+  };
+  function buildSlip(q) {
+    var co = S.company || {}, cu = customer(q.customerId) || {};
+    var L = q.lang || 'fr';
+    var T_ = function (k) { return (I[L] || I.fr)[k] || k; };
+    var x = quoteTotal(q);
+    var cur = co.currency || 'MAD';
+    function m(v) { return '<bdi dir="ltr">' + C.money(v, L, cur) + '</bdi>'; }
+    var rows = '';
+    q.sections.forEach(function (sec) {
+      sec.items.forEach(function (it) {
+        if (!String(it.desc || '').trim()) return;
+        var lt = C.lineTotals(it, q.marginPct);
+        rows += '<tr><td class="des">' + esc(it.desc) + '</td><td class="c">' + num(it.qty) + '</td><td class="r">' + m(lt.total) + '</td></tr>';
+      });
+    });
+    return '<div class="docpaper" dir="' + (L === 'ar' ? 'rtl' : 'ltr') + '">' +
+      '<div class="dtop"><div class="dbrand"><div><div class="dco">' + esc(co.name || '') + '</div>' +
+        '<div class="dmeta">' + [co.phone, co.email, co.city].filter(Boolean).map(esc).join(' · ') + '</div></div></div>' +
+        '<div class="dtitle"><div class="dt">' + esc(T_('appr.slipTitle')) + '</div><div class="dn">N° ' + esc(q.number) + '</div>' +
+        '<div class="dmeta">' + esc(T_('pdf.date')) + ' : ' + dLabel((q.approved && q.approved.at) || q.date) + '</div></div></div>' +
+      '<div class="dparties"><div class="dbox"><div class="dlbl">' + esc(T_('pdf.client')) + '</div><div class="dnm">' + esc(cu.company || cu.name || '—') + '</div>' +
+        '<div class="dmeta">' + [cu.phone, cu.city].filter(Boolean).map(esc).join(' · ') + '</div></div>' +
+        '<div class="dbox"><div class="dlbl">' + esc(T_('quotes.projectTitle')) + '</div><div class="dnm">' + esc(q.projectTitle || '—') + '</div></div></div>' +
+      '<table class="dtab"><thead><tr><th class="des">' + esc(T_('pdf.desc')) + '</th><th class="c">' + esc(T_('pdf.qty')) + '</th><th class="r">' + esc(T_('pdf.total')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="dsum"><table>' +
+        '<tr class="dttc"><td>' + esc(T_('totals.ttc')) + '</td><td class="r">' + m(x.totalInclTax) + '</td></tr>' +
+        (Number(q.depositPct) ? '<tr><td>' + esc(T_('totals.deposit')) + ' (' + num(q.depositPct) + '%)</td><td class="r">' + m(x.deposit) + '</td></tr>' : '') +
+        '</table></div>' +
+      (q.approved && q.approved.note ? '<div class="dterms"><div class="dlbl">' + esc(T_('appr.note')) + '</div><div class="dmeta">' + esc(q.approved.note) + '</div></div>' : '') +
+      '<div class="dsign"><div class="dsignbox"><div class="dlbl">' + esc(T_('appr.clientSign')) + '</div><div class="dline"></div><div class="dmeta">' + esc(T_('appr.dateSign')) + ' : ____________________</div></div>' +
+        '<div class="dsignbox"><div class="dlbl">' + esc(T_('appr.companySign')) + '</div><div class="dline"></div><div class="dmeta">' + esc(co.name || '') + '</div></div></div>' +
+      '</div>';
+  }
+  ACT.approvalSlip = function (b) {
+    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    var host = $('docview');
+    if (!host) { host = document.createElement('div'); host.id = 'docview'; host.className = 'docview'; document.body.appendChild(host); }
+    host.innerHTML = '<div class="docbar"><button class="btn sm" data-act="doPrint">' + ic('print', 17) + ' ' + esc(t('pdf.print')) + '</button>' +
+      '<button class="btn sm ghost" data-act="shareSlip" data-id="' + q.id + '">' + ic('share', 17) + '</button>' +
+      '<button class="btn sm ghost" data-act="closeDoc">' + ic('x', 17) + '</button></div>' +
+      '<div class="doccwrap">' + buildSlip(q) + '</div>';
+    host.classList.add('on');
+    document.body.style.overflow = 'hidden';
+  };
+
+  /* ================= FACTURES & PAIEMENTS ================= */
+  function invoices() { return S.invoices || (S.invoices = []); }
+  function invoice(id) { return invoices().filter(function (x) { return x.id === id; })[0] || null; }
+  function nextInvoiceNumber() {
+    var y = String(new Date().getFullYear()).slice(2), m = String(new Date().getMonth() + 1).padStart(2, '0');
+    var pre = 'FAC-' + y + m + '-', n = 0;
+    invoices().forEach(function (v) { if (v.number && v.number.indexOf(pre) === 0) n = Math.max(n, Number(v.number.split('-')[2]) || 0); });
+    return pre + String(n + 1).padStart(3, '0');
+  }
+  function paidOf(inv) { return (inv.payments || []).reduce(function (a, p) { return a + (Number(p.amount) || 0); }, 0); }
+  function invTotals(inv) { var x = quoteTotal(inv); var paid = paidOf(inv); return { x: x, paid: paid, due: Math.round((x.totalInclTax - paid) * 100) / 100 }; }
+  function invStatus(inv) {
+    var t = invTotals(inv);
+    if (t.paid <= 0.009) return inv.status === 'sent' ? 'sent' : 'draft';
+    if (t.due <= 0.009) return 'paid';
+    return 'partial';
+  }
+  function invBadge(inv) {
+    var st = invStatus(inv);
+    var cls = { draft: '', sent: 'blue', partial: 'amber', paid: 'green' }[st] || '';
+    return '<span class="badge ' + cls + '">' + esc(t('inv.' + st)) + '</span>';
+  }
+  function makeInvoiceFromQuote(q, lineIds) {
+    var copy = JSON.parse(JSON.stringify(q));
+    copy.id = uid('inv'); copy.number = nextInvoiceNumber(); copy.kind = 'invoice';
+    copy.quoteId = q.id; copy.quoteNumber = q.number;
+    copy.date = iso(); copy.dueDate = addDays(iso(), 30);
+    copy.status = 'draft'; copy.payments = []; copy.history = [];
+    copy.validUntil = '';
+    if (lineIds && lineIds.length) {
+      copy.sections = copy.sections.map(function (sec) {
+        var items = sec.items.filter(function (it) { return lineIds.indexOf(it.id) >= 0; });
+        return { id: sec.id, title: sec.title, items: items };
+      }).filter(function (sec) { return sec.items.length; });
+    }
+    invoices().unshift(copy);
+    save();
+    return copy;
+  }
+  ACT.newInvoice = function (b) {
+    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    invoiceSheet(q);
+  };
+  function invoiceSheet(q) {
+    var rows = '';
+    q.sections.forEach(function (sec) {
+      sec.items.forEach(function (it) {
+        if (!String(it.desc || '').trim()) return;
+        rows += '<label class="item" style="cursor:pointer"><input type="checkbox" class="chk" data-inv-line="' + it.id + '" checked style="margin:0 10px 0 0">' +
+          '<div class="grow"><div class="t" dir="auto">' + esc(it.desc) + '</div>' +
+          '<div class="s">' + esc(num(it.qty) + ' ' + t('unit.' + it.unit) + ' · ' + C.money(C.lineTotals(it, q.marginPct).total, lang(), (S.company && S.company.currency) || 'MAD')) + '</div></div></label>';
+      });
+    });
+    sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(t('inv.new')) + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      '<div class="small muted" style="margin-bottom:10px">' + esc(t('inv.pickLines')) + '</div>' +
+      rows +
+      '<button class="btn full" style="margin-top:10px" data-act="makeInvoice" data-id="' + q.id + '">' + esc(t('inv.create')) + '</button>');
+  }
+  ACT.makeInvoice = function (b) {
+    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    var ids = [];
+    document.querySelectorAll('[data-inv-line]').forEach(function (c) { if (c.checked) ids.push(c.getAttribute('data-inv-line')); });
+    if (!ids.length) return toast(t('inv.errNoLines'));
+    var inv = makeInvoiceFromQuote(q, ids);
+    closeSheet();
+    toast(t('inv.created'));
+    go('#/invoice/' + inv.id);
+  };
+  function viewInvoices() {
+    setTabs('quotes');
+    var list = invoices().slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
+    var total = 0, paid = 0;
+    list.forEach(function (v) { var t = invTotals(v); total += t.x.totalInclTax; paid += t.paid; });
+    setTop({ title: t('inv.title'), sub: list.length + ' · ' + C.money(total, lang(), (S.company && S.company.currency) || 'MAD'), back: true });
+    var h = '<div class="kpis">' +
+      '<div class="kpi"><div class="lbl">' + esc(t('inv.billed')) + '</div><div class="val">' + money(total) + '</div></div>' +
+      '<div class="kpi"><div class="lbl">' + esc(t('inv.cashed')) + '</div><div class="val">' + money(paid) + '</div></div>' +
+      '</div>';
+    if (!list.length) h += '<div class="empty">' + esc(t('inv.empty')) + '</div>';
+    list.forEach(function (v) {
+      var tv = invTotals(v), c = customer(v.customerId);
+      h += '<div class="item" data-go="#/invoice/' + v.id + '">' +
+        '<div class="av">' + esc((c ? (c.name || '?') : '?').slice(0, 1).toUpperCase()) + '</div>' +
+        '<div class="grow"><div class="t">' + esc(v.number) + '</div>' +
+        '<div class="s">' + esc(c ? (c.company || c.name) : '—') + ' · ' + dLabel(v.date) + (tv.due > 0.009 ? ' · ' + esc(t('inv.due')) + ' ' + money(tv.due) : '') + '</div></div>' +
+        '<div style="text-align:end"><div class="amt">' + money(tv.x.totalInclTax) + '</div><div style="margin-top:3px">' + invBadge(v) + '</div></div></div>';
+    });
+    view.innerHTML = h;
+  }
+  function viewInvoice(id) {
+    var v = invoice(id); if (!v) return go('#/quotes');
+    setTabs('quotes');
+    var tv = invTotals(v), c = customer(v.customerId);
+    setTop({ title: v.number, sub: c ? (c.company || c.name) : '', back: true, right: '<button class="iconbtn" data-act="pdf" data-id="' + v.id + '">' + ic('print', 19) + '</button>' });
+    var h = '<div class="card tight"><div class="row between"><b class="small">' + esc(t('inv.title')) + '</b>' + invBadge(v) + '</div>' +
+      '<div class="grid2" style="margin-top:9px">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.date')) + '</span><input class="inp" type="date" data-inv="date" value="' + esc(v.date) + '"></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('inv.dueDate')) + '</span><input class="inp" type="date" data-inv="dueDate" value="' + esc(v.dueDate) + '"></label>' +
+      '</div>' +
+      '<div class="grid2">' +
+        '<label class="field" style="margin:0"><span>' + esc(t('inv.state')) + '</span><select class="inp" data-inv="status">' +
+          ['draft', 'sent'].map(function (x) { return '<option value="' + x + '"' + (v.status === x ? ' selected' : '') + '>' + esc(t('inv.' + x)) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="field" style="margin:0"><span>' + esc(t('quotes.docLang')) + '</span><select class="inp" data-inv="lang">' +
+          D.langs.map(function (l) { return '<option value="' + l + '"' + (v.lang === l ? ' selected' : '') + '>' + l.toUpperCase() + '</option>'; }).join('') + '</select></label>' +
+      '</div>' +
+      (v.quoteId ? '<div class="tiny muted">' + esc(t('inv.fromQuote')) + ' <button class="small" style="color:var(--blue);font-weight:600" data-go="#/quote/' + v.quoteId + '">' + esc(v.quoteNumber || '') + '</button></div>' : '') +
+      '</div>';
+    // frozen lines
+    h += '<div class="card tight"><b class="small">' + esc(t('inv.lines')) + '</b>';
+    v.sections.forEach(function (sec) {
+      h += '<div class="sechead" style="margin-top:8px"><span class="st">' + esc(sec.title) + '</span></div>';
+      sec.items.forEach(function (it) {
+        var lt = C.lineTotals(it, v.marginPct);
+        h += '<div class="item" style="padding:10px"><div class="grow"><div class="t" dir="auto">' + esc(it.desc) + '</div>' +
+          '<div class="s">' + esc(num(it.qty) + ' ' + t('unit.' + it.unit)) + '</div></div>' +
+          '<div class="amt">' + money(lt.total) + '</div></div>';
+      });
+    });
+    h += '</div>';
+    h += totalsHTML(v);
+    // payments
+    h += '<div class="card tight"><div class="row between"><b class="small">' + esc(t('pay.title')) + '</b>' +
+      '<button class="btn sm" data-act="addPayment" data-id="' + v.id + '">' + ic('plus', 16) + ' ' + esc(t('pay.add')) + '</button></div>' +
+      '<div class="tr" style="margin-top:8px"><span>' + esc(t('pay.paid')) + '</span><span><b>' + money(tv.paid) + '</b></span></div>' +
+      '<div class="tr"><span>' + esc(t('pay.due')) + '</span><span><b>' + money(tv.due) + '</b></span></div>' +
+      ((v.payments || []).length ? (v.payments || []).map(function (p) {
+        return '<div class="item" style="padding:9px"><div class="grow"><div class="t">' + esc(dLabel(p.date)) + '</div>' +
+          '<div class="s">' + esc(t('pay.' + p.method)) + '</div></div>' +
+          '<div class="amt">' + money(p.amount) + '</div>' +
+          '<button class="iconbtn ghost" data-act="delPayment" data-id="' + v.id + '" data-p="' + p.id + '">' + ic('trash', 16) + '</button></div>';
+      }).join('') : '<div class="tiny muted" style="margin-top:8px">' + esc(t('pay.none')) + '</div>') +
+      '</div>';
+    h += '<div class="btnrow" style="margin-bottom:20px">' +
+      '<button class="btn grow" data-act="pdf" data-id="' + v.id + '">' + ic('print', 18) + ' ' + esc(t('pdf.btn')) + '</button>' +
+      '<button class="btn ghost" data-act="waInvoice" data-id="' + v.id + '">' + ic('share', 18) + '</button>' +
+      '<button class="btn danger" data-act="delInvoice" data-id="' + v.id + '">' + ic('trash', 18) + '</button></div>';
+    view.innerHTML = h;
+    view.querySelectorAll('[data-inv]').forEach(function (inp) {
+      var h2 = function () {
+        var k = inp.getAttribute('data-inv');
+        v[k] = inp.value; save(); route();
+      };
+      inp.addEventListener('change', h2);
+    });
+  }
+  ACT.addPayment = function (b) {
+    var v = invoice(b.getAttribute('data-id')); if (!v) return;
+    var tv = invTotals(v);
+    sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(t('pay.add')) + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      '<label class="field"><span>' + esc(t('pay.amount')) + '</span><input class="inp" inputmode="decimal" id="payAmt" value="' + esc(tv.due > 0 ? tv.due : '') + '"></label>' +
+      '<label class="field"><span>' + esc(t('pay.date')) + '</span><input class="inp" type="date" id="payDate" value="' + iso() + '"></label>' +
+      '<label class="field"><span>' + esc(t('pay.method')) + '</span><select class="inp" id="payMethod">' +
+        ['cash', 'transfer', 'cheque', 'other'].map(function (m) { return '<option value="' + m + '">' + esc(t('pay.' + m)) + '</option>'; }).join('') + '</select></label>' +
+      '<button class="btn full" data-act="savePayment" data-id="' + v.id + '">' + esc(t('common.save')) + '</button>');
+  };
+  ACT.savePayment = function (b) {
+    var v = invoice(b.getAttribute('data-id')); if (!v) return;
+    var amt = Number($('payAmt').value);
+    if (!(amt > 0)) return toast(t('pay.errAmount'));
+    v.payments = v.payments || [];
+    v.payments.push({ id: uid('pay'), date: $('payDate').value || iso(), amount: amt, method: $('payMethod').value });
+    save(); closeSheet(); viewInvoice(v.id); toast(t('pay.saved'));
+  };
+  ACT.delPayment = function (b) {
+    var v = invoice(b.getAttribute('data-id')); if (!v) return;
+    if (!confirm(t('common.confirmDelete'))) return;
+    v.payments = (v.payments || []).filter(function (p) { return p.id !== b.getAttribute('data-p'); });
+    save(); viewInvoice(v.id);
+  };
+  ACT.delInvoice = function (b) {
+    if (!confirm(t('common.confirmDelete'))) return;
+    S.invoices = invoices().filter(function (x) { return x.id !== b.getAttribute('data-id'); });
+    save(); toast(t('toast.deleted')); go('#/invoices');
   };
 
   /* ================= CALCULATEURS DE CHANTIER ================= */
@@ -1414,10 +1710,10 @@
           '<div class="dmeta" dir="auto">' + [co.legal, co.address, co.city].filter(Boolean).map(esc).join('<br>') + '</div>' +
           '<div class="dmeta">' + [co.phone ? 'Tél. ' + co.phone : '', co.email || ''].filter(Boolean).map(esc).join(' · ') + '</div>' +
         '</div></div>' +
-        '<div class="dtitle"><div class="dt">' + esc(T_('pdf.docTitle')) + '</div>' +
+        '<div class="dtitle"><div class="dt">' + esc(q.kind === 'invoice' ? T_('pdf.invTitle') : T_('pdf.docTitle')) + '</div>' +
           '<div class="dn">N° ' + esc(q.number) + '</div>' +
           '<div class="dmeta">' + esc(T_('pdf.date')) + ' : ' + dLabel(q.date) + '</div>' +
-          '<div class="dmeta">' + esc(T_('pdf.validity')) + ' : ' + dLabel(q.validUntil) + '</div></div></div>' +
+          '<div class="dmeta">' + esc(q.kind === 'invoice' ? T_('pdf.dueDate') : T_('pdf.validity')) + ' : ' + dLabel(q.kind === 'invoice' ? q.dueDate : q.validUntil) + '</div></div></div>' +
       '<div class="dparties">' +
         '<div class="dbox"><div class="dlbl">' + esc(T_('pdf.client')) + '</div>' +
           '<div class="dnm">' + esc(cu.company || cu.name || '—') + '</div>' +
@@ -1438,6 +1734,13 @@
         '<tr><td>' + esc(T_('totals.vat')) + ' ' + num(q.vatPct) + '%</td><td class="r">' + m(x.vat) + '</td></tr>' +
         '<tr class="dttc"><td>' + esc(T_('totals.ttc')) + '</td><td class="r">' + m(x.totalInclTax) + '</td></tr>' +
         pay + '</table></div>' +
+      ((function () {
+        if (q.kind !== 'invoice' || !(q.payments || []).length) return '';
+        var paid = (q.payments || []).reduce(function (a, p) { return a + (Number(p.amount) || 0); }, 0);
+        var due = Math.round((x.totalInclTax - paid) * 100) / 100;
+        return '<div class="dterms"><div class="dlbl">' + esc(T_('pdf.payments')) + '</div>' +
+          '<div class="dmeta">' + esc(T_('pdf.paid')) + ' : ' + m(paid) + ' · ' + esc(T_('pdf.remaining')) + ' : ' + m(due) + '</div></div>';
+      })()) +
       '<div class="dwords"><b>' + esc(T_('pdf.words')) + ' :</b> ' + esc(C.amountInWords(x.totalInclTax, L, cur)) + '</div>' +
       (terms ? '<div class="dterms"><div class="dlbl">' + esc(T_('pdf.terms')) + '</div><div class="dmeta">' + esc(terms).replace(/\n/g, '<br>') + '</div></div>' : '') +
       ((function () {
@@ -1452,7 +1755,7 @@
   }
 
   ACT.pdf = function (b) {
-    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    var q = quote(b.getAttribute('data-id')) || invoice(b.getAttribute('data-id')); if (!q) return;
     var host = $('docview');
     if (!host) {
       host = document.createElement('div');
@@ -1695,6 +1998,8 @@
     if (h.indexOf('#/calc') === 0) return viewCalc();
     if (h.indexOf('#/assist') === 0) return viewAssist();
     if (h === '#/dash') return viewDash();
+    if (h === '#/invoices') return viewInvoices();
+    if (h.indexOf('#/invoice/') === 0) return viewInvoice(h.slice(10));
     if (!S.company && h.indexOf('#/company') !== 0) { viewCompany(); return; }
     if (h.indexOf('#/quote/') === 0) { viewQuote(h.slice(8)); return; }
     if (h === '#/quotes') return viewQuotes();
