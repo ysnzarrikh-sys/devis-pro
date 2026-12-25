@@ -88,3 +88,15 @@ Un compte (e-mail + mot de passe) permet de retrouver les mêmes devis, clients 
 - **Configuration du projet** : org « Zytech », projet « devis-pro », plan Free, région Europe. Confirmation d'e-mail désactivée à l'inscription (l'utilisateur crée son compte dans l'application sans passer par sa boîte mail).
 - **Fichiers** : `js/sync.js` (aucune dépendance, `fetch`), écran de connexion à deux modes (« Compte (synchronisé) » / « Cet appareil »), carte « Synchronisation » dans Réglages (état, Synchroniser maintenant, se déconnecter).
 - **Limites connues** : pas encore de récupération de mot de passe par e-mail, pas de partage entre plusieurs personnes, pas de photos d'entreprise synchronisées au-delà de la taille d'un document JSON (les images sont compressées avant stockage).
+
+## Phase 2 (suite) — bibliothèque de prix, modèles de métier, historique
+
+**Bibliothèque de prix.** Chaque devis se construit en piochant des articles au lieu de retaper des prix. 81 articles de départ couvrent les 16 métiers (maçonnerie, plomberie, électricité, peinture, carrelage, menuiserie, aluminium/PVC, plâtrerie, étanchéité, toiture, climatisation, cuisine & bain, rénovation, espaces verts, nettoyage, soudure), avec nom en trois langues, unité, prix matériaux et main-d'œuvre au m²/ml/u. Ce sont des prix **indicatifs Casablanca, décembre 2026, en DH HT** : l'écran le dit et invite à les corriger avec les prix fournisseur. On ajoute ses propres articles et ses propres métiers ; ils se synchronisent comme le reste.
+
+**Modèles de métier.** Dix modèles (rénovation générale, maçonnerie, plomberie, électricité, peinture, carrelage, aluminium, climatisation, cuisine & bain, nettoyage) apportent les conditions et la note d'introduction qu'un artisan envoie vraiment, dans les trois langues. Le modèle remplit `termsByLang` et `notesByLang` sur le devis ; il reste modifiable et n'écrase aucune donnée financière.
+
+**Langue du document par devis.** `q.lang` est indépendante de la langue de l'interface : le même devis peut sortir en français, arabe (RTL) ou anglais sans que les lignes, les prix ou les totaux changent. Vérifié par test : basculer la langue laisse `sections` identique au caractère près.
+
+**Historique et audit.** Chaque devis garde jusqu'à 40 versions : date, auteur, ce qui a changé (statut, langue, modèle, lignes ajoutées ou retirées, totaux avant/après) et une copie complète du devis à cet instant. Une version peut être restaurée. Les modifications rapprochées (moins d'une minute) sont regroupées pour ne pas noyer l'historique.
+
+**Hors ligne.** Tout ce qui précède vit dans l'état local et se synchronise ensuite : un utilisateur sans compte garde l'application entière, bibliothèque comprise.
