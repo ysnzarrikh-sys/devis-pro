@@ -542,25 +542,63 @@
     if (S.seedN !== D.prices.length) { S.seedN = D.prices.length; added = added || 1; }
     if (added) save();
   }
-  var priceFilter = { q: '', trade: '' };
+  var priceFilter = { q: '', trade: '', touched: false };
+  function mainTrade() { return (S.settings && S.settings.mainTrade) || ''; }
+  function priceTradeSel() { return priceFilter.touched ? priceFilter.trade : (mainTrade() || ''); }
+  function tradesOrdered() {
+    var mt = mainTrade();
+    if (!mt) return tradesAll();
+    var first = tradesAll().filter(function (x) { return x.id === mt; });
+    var rest = tradesAll().filter(function (x) { return x.id !== mt; });
+    return first.concat(rest);
+  }
 
   function tradeChips() {
-    var all = '<button data-act="priceTrade" data-t="" class="' + (priceFilter.trade === '' ? 'on' : '') + '">' + esc(t('common.all')) + '</button>';
-    return all + tradesAll().map(function (tr) {
-      return '<button data-act="priceTrade" data-t="' + tr.id + '" class="' + (priceFilter.trade === tr.id ? 'on' : '') + '">' + esc(tr[lang()] || tr.fr) + '</button>';
+    var sel = priceTradeSel();
+    var mt = mainTrade();
+    var mine = mt ? '<button data-act="priceTrade" data-t="' + mt + '" class="' + (sel === mt ? 'on' : '') + '">' + esc(t('trade.mine')) + '</button>' : '';
+    var all = '<button data-act="priceTrade" data-t="" class="' + (sel === '' ? 'on' : '') + '">' + esc(t('common.all')) + '</button>';
+    return mine + all + tradesOrdered().filter(function (tr) { return tr.id !== mt; }).map(function (tr) {
+      return '<button data-act="priceTrade" data-t="' + tr.id + '" class="' + (sel === tr.id ? 'on' : '') + '">' + esc(tr[lang()] || tr.fr) + '</button>';
     }).join('');
   }
 
+  /* ================= CHOIX DU MÉTIER ================= */
+  function viewTrade() {
+    setTabs(mainTrade() ? 'settings' : '');
+    setTop({ title: t('trade.title'), sub: t('trade.sub'), back: !!mainTrade() });
+    var cur = mainTrade();
+    var rows = tradesAll().map(function (tr) {
+      var n = (S.prices || []).filter(function (it) { return it.trade === tr.id; }).length;
+      return '<div class="item" data-act="pickTrade" data-id="' + tr.id + '" style="' + (cur === tr.id ? 'box-shadow:0 0 0 2px var(--blue) inset' : '') + '">' +
+        '<div class="av">' + esc((tr[lang()] || tr.fr).slice(0, 1).toUpperCase()) + '</div>' +
+        '<div class="grow"><div class="t">' + esc(tr[lang()] || tr.fr) + '</div>' +
+        '<div class="s">' + n + ' ' + esc(t('lib.items')) + '</div></div>' +
+        (cur === tr.id ? '<div class="amt" style="color:var(--blue)">' + ic('check', 20) + '</div>' : '') + '</div>';
+    }).join('');
+    view.innerHTML = '<div class="card tight" style="padding:0;overflow:hidden">' + rows + '</div>' +
+      (cur ? '' : '<button class="btn ghost full" style="margin-top:12px" data-go="#/home">' + esc(t('trade.later')) + '</button>');
+  }
+  ACT.pickTrade = function (b) {
+    S.settings = S.settings || {};
+    S.settings.mainTrade = b.getAttribute('data-id');
+    priceFilter.trade = ''; priceFilter.touched = false;
+    save();
+    toast(t('trade.saved'));
+    go('#/home');
+  };
+
   function viewPrices() {
     setTabs('settings');
-    setTop({ title: t('lib.title'), sub: (S.prices || []).length + ' ' + t('lib.items'), back: true });
     var q = (priceFilter.q || '').toLowerCase();
+    var sel = priceTradeSel();
     var list = (S.prices || []).filter(function (it) {
-      if (priceFilter.trade && it.trade !== priceFilter.trade) return false;
+      if (sel && it.trade !== sel) return false;
       if (!q) return true;
       var n = ((it.name && (it.name.fr + ' ' + it.name.ar + ' ' + it.name.en)) || '').toLowerCase();
       return n.indexOf(q) >= 0;
     });
+    setTop({ title: t('lib.title'), sub: list.length + ' ' + t('lib.items') + (sel ? ' · ' + tradeName(sel) : ''), back: true });
     var groups = {};
     list.forEach(function (it) { (groups[it.trade] = groups[it.trade] || []).push(it); });
     var h = '<div class="card tight"><div class="row between" style="gap:8px;margin-bottom:10px">' +
@@ -568,7 +606,7 @@
         '<button class="iconbtn" data-act="newItem">' + ic('plus', 20) + '</button></div>' +
       '<div class="chips">' + tradeChips() + '</div></div>';
     var count = 0;
-    tradesAll().forEach(function (tr) {
+    tradesOrdered().forEach(function (tr) {
       var items = groups[tr.id]; if (!items || !items.length) return;
       count += items.length;
       h += '<div class="sechead" style="margin-top:14px"><span class="st">' + esc(tr[lang()] || tr.fr) + ' · ' + items.length + '</span></div>';
@@ -594,11 +632,11 @@
       }, 220);
     });
   }
-  ACT.priceTrade = function (b) { priceFilter.trade = b.getAttribute('data-t'); viewPrices(); };
+  ACT.priceTrade = function (b) { priceFilter.trade = b.getAttribute('data-t'); priceFilter.touched = true; viewPrices(); };
 
   function itemSheet(it) {
     var isNew = !it || !(S.prices || []).some(function (x) { return x.id === it.id; });
-    it = it || { id: uid('it'), trade: (priceFilter.trade || D.trades[0].id), cat: 'other', name: { fr: '', ar: '', en: '' }, unit: 'u', mat: 0, lab: 0, src: 'custom' };
+    it = it || { id: uid('it'), trade: (mainTrade() || priceFilter.trade || D.trades[0].id), cat: 'other', name: { fr: '', ar: '', en: '' }, unit: 'u', mat: 0, lab: 0, src: 'custom' };
     sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(isNew ? t('lib.newItem') : t('lib.editItem')) + '</h3>' +
       '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
       '<label class="field"><span>' + esc(t('lib.trade')) + '</span><select class="inp" id="iTrade">' +
@@ -705,7 +743,12 @@
   /* choix d'articles depuis le devis */
   ACT.libSheet = function (b) {
     var secId = b.getAttribute('data-sec');
-    var rows = (S.prices || []).map(function (it) {
+    var mt = mainTrade();
+    var pick = (S.prices || []).slice().sort(function (a, b2) {
+      var am = mt && a.trade === mt ? 0 : 1, bm = mt && b2.trade === mt ? 0 : 1;
+      return am - bm;
+    });
+    var rows = pick.map(function (it) {
       return '<div class="item" data-act="addLib" data-id="' + it.id + '" data-sec="' + secId + '" data-n="' + esc((itemName(it) + ' ' + it.name.fr + ' ' + it.name.ar + ' ' + it.name.en + ' ' + tradeName(it.trade)).toLowerCase()) + '">' +
         '<div class="av">' + esc(itemName(it).slice(0, 1).toUpperCase()) + '</div>' +
         '<div class="grow"><div class="t" dir="auto">' + esc(itemName(it)) + '</div>' +
@@ -1892,6 +1935,9 @@
           '<label class="field" style="margin:0"><span>' + esc(t('settings.currency')) + '</span><select class="inp" data-st="currency">' +
             D.currencies.map(function (x) { return '<option value="' + x + '"' + (co.currency === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
         '</div></div>' +
+      '<div class="card tight"><div class="row between"><b class="small">' + esc(t('trade.mine')) + '</b>' +
+        '<button class="small" style="color:var(--blue);font-weight:600" data-go="#/trade">' + esc(t('trade.change')) + '</button></div>' +
+        '<div class="small muted" style="margin-top:6px">' + esc(mainTrade() ? tradeName(mainTrade()) : t('trade.none')) + '</div></div>' +
       '<div class="card tight"><div class="row between"><b class="small">' + esc(t('calc.title')) + '</b>' +
         '<button class="small" style="color:var(--blue);font-weight:600" data-go="#/calc">' + esc(t('calc.open')) + '</button></div>' +
         '<div class="small muted" style="margin-top:6px">' + esc(t('calc.sub')) + '</div></div>' +
@@ -2059,6 +2105,7 @@
     if (recoveryMode) { viewNewPass(); return; }
     if (h === '#/forgot') return viewForgot();
     if (!S.account || S.locked) { viewAuth(); return; }
+    if (h === '#/trade') return viewTrade();
     if (h === '#/prices') return viewPrices();
     if (h.indexOf('#/calc') === 0) return viewCalc();
     if (h.indexOf('#/assist') === 0) return viewAssist();
@@ -2066,6 +2113,7 @@
     if (h === '#/invoices') return viewInvoices();
     if (h.indexOf('#/invoice/') === 0) return viewInvoice(h.slice(10));
     if (!S.company && h.indexOf('#/company') !== 0) { viewCompany(); return; }
+    if (!mainTrade() && (h === '' || h === '#/' || h === '#/home')) { viewTrade(); return; }
     if (h.indexOf('#/quote/') === 0) { viewQuote(h.slice(8)); return; }
     if (h === '#/quotes') return viewQuotes();
     if (h === '#/clients') return viewClients();
