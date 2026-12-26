@@ -230,3 +230,13 @@ html[dir="rtl"] select.inp{background-position:left 12px center;padding-right:12
 .bar{height:9px;border-radius:99px;background:#e9eef5;overflow:hidden;margin-top:5px}
 .bar span{display:block;height:100%;border-radius:99px;background:var(--navy)}
 .bar span.won{background:var(--green,#2fb37a)}
+
+/* ---------- suggestions d'articles dans une ligne de devis ---------- */
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:#fff;border:1px solid #e3e8f0;border-radius:12px;box-shadow:0 10px 24px rgba(16,24,40,.16);overflow:auto;max-height:232px;-webkit-overflow-scrolling:touch}
+.sugg[hidden]{display:none}
+.sugg-row{display:block;width:100%;text-align:left;padding:9px 11px;background:none;border:0;border-bottom:1px solid #eef1f6;font:inherit;color:inherit;cursor:pointer}
+.sugg-row:last-child{border-bottom:0}
+.sugg-row:active{background:#f3f6fb}
+.sugg-t{display:block;font-weight:600;font-size:14px;line-height:1.25}
+.sugg-s{display:block;font-size:11.5px;color:#64748b;margin-top:2px}
+.sugg-empty{padding:9px 11px;font-size:12px;color:#64748b;line-height:1.35}
