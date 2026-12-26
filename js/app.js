@@ -591,7 +591,8 @@
     var rows = tradesAll().map(function (tr) {
       var n = (S.prices || []).filter(function (it) { return it.trade === tr.id; }).length;
       var on = cur.indexOf(tr.id) >= 0;
-      return '<div class="item" data-act="toggleTrade" data-id="' + tr.id + '" style="' + (on ? 'box-shadow:0 0 0 2px var(--blue) inset' : '') + '">' +
+      var dim = (!on && cur.length >= 2) ? 'opacity:.5' : '';
+      return '<div class="item" data-act="toggleTrade" data-id="' + tr.id + '" style="' + (on ? 'box-shadow:0 0 0 2px var(--blue) inset' : dim) + '">' +
         '<div class="av">' + esc((tr[lang()] || tr.fr).slice(0, 1).toUpperCase()) + '</div>' +
         '<div class="grow"><div class="t">' + esc(tr[lang()] || tr.fr) + '</div>' +
         '<div class="s">' + n + ' ' + esc(t('lib.items')) + '</div></div>' +
@@ -605,7 +606,9 @@
   ACT.toggleTrade = function (b) {
     var id = b.getAttribute('data-id');
     var i = tradeDraft.indexOf(id);
-    if (i >= 0) tradeDraft.splice(i, 1); else tradeDraft.push(id);
+    if (i >= 0) tradeDraft.splice(i, 1);
+    else if (tradeDraft.length >= 2) return toast(t('trade.max2'));
+    else tradeDraft.push(id);
     viewTrade();
   };
   ACT.saveTrades = function () {
@@ -890,7 +893,10 @@
     var lt = C.lineTotals(line, quoteMargin);
     return '<div class="line" data-line="' + line.id + '">' +
       '<div class="lhead"><span class="ln">' + n + '</span>' +
-        '<input class="inp grow" data-l="' + line.id + '" data-f="desc" value="' + esc(line.desc) + '" placeholder="' + esc(t('quotes.desc')) + '" style="min-height:42px;padding:8px 10px">' +
+        '<div class="grow" style="position:relative">' +
+          '<input class="inp" data-l="' + line.id + '" data-f="desc" data-sugg="1" value="' + esc(line.desc) + '" placeholder="' + esc(t('quotes.desc')) + '" autocomplete="off" autocapitalize="none" style="width:100%;min-height:42px;padding:8px 10px">' +
+          '<div class="sugg" id="sugg-' + line.id + '" hidden></div>' +
+        '</div>' +
         '<button class="iconbtn ghost" data-act="lineMenu" data-id="' + line.id + '" data-sec="' + secId + '">' + ic('chev', 18) + '</button></div>' +
       '<div class="grid3" style="margin-bottom:8px">' +
         '<label class="field" style="margin:0"><span>' + esc(t('quotes.qty')) + '</span><input class="inp" inputmode="decimal" data-l="' + line.id + '" data-f="qty" value="' + esc(line.qty) + '"></label>' +
@@ -1068,8 +1074,88 @@
       };
       inp.addEventListener('input', handler);
       inp.addEventListener('change', handler);
+      if (inp.getAttribute('data-f') === 'desc') {
+        inp.addEventListener('input', function () { showSugg(inp); });
+        inp.addEventListener('focus', function () { setTimeout(function () { try { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} showSugg(inp); }, 120); });
+        inp.addEventListener('blur', function () { setTimeout(function () { hideSugg(inp); }, 200); });
+        inp.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') hideSugg(inp); });
+      }
     });
   }
+
+  /* ---------- suggestions d'articles pris dans la bibliothèque ---------- */
+  function normTxt(v) {
+    var x = String(v == null ? '' : v);
+    if (x.normalize) x = x.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return x.replace(/\u0640/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+  function suggPool() {
+    var mine = myTrades();
+    return (S.prices || []).filter(function (it) { return !mine.length || mine.indexOf(it.trade) >= 0; });
+  }
+  function hideSugg(inp) {
+    var box = inp.parentNode ? inp.parentNode.querySelector('.sugg') : null;
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
+  function showSugg(inp) {
+    if (!inp.parentNode) return;
+    var box = inp.parentNode.querySelector('.sugg');
+    if (!box) return;
+    var query = normTxt(inp.value);
+    if (!query) { hideSugg(inp); return; }
+    var starts = [], inner = [];
+    suggPool().forEach(function (it) {
+      var nm = it.name || {};
+      var names = [normTxt(nm.fr), normTxt(nm.ar), normTxt(nm.en)];
+      var rank = -1;
+      for (var a = 0; a < names.length; a++) { if (names[a] && names[a].indexOf(query) === 0) { rank = 0; break; } }
+      if (rank < 0) { for (var b = 0; b < names.length; b++) { if (names[b] && names[b].indexOf(query) > 0) { rank = 1; break; } } }
+      if (rank === 0) starts.push(it); else if (rank === 1) inner.push(it);
+    });
+    var list = starts.concat(inner).slice(0, 6);
+    if (!list.length) {
+      box.innerHTML = '<div class="sugg-empty">' + esc(t('quotes.suggNone')) + '</div>';
+      box.hidden = false;
+      placeSugg(inp, box);
+      return;
+    }
+    var cur = (S.company && S.company.currency) || 'MAD';
+    box.innerHTML = list.map(function (it) {
+      var tr = tradesAll().filter(function (x) { return x.id === it.trade; })[0];
+      var price = C.money((Number(it.mat) || 0) + (Number(it.lab) || 0), lang(), cur);
+      return '<button type="button" class="sugg-row" data-act="pickSugg" data-id="' + it.id + '" data-line="' + inp.getAttribute('data-l') + '">' +
+        '<span class="sugg-t" dir="auto">' + esc(itemName(it)) + '</span>' +
+        '<span class="sugg-s">' + esc(t('unit.' + it.unit)) + ' · ' + price + (tr ? ' · ' + esc(tr[lang()] || tr.fr) : '') + '</span>' +
+        '</button>';
+    }).join('');
+    box.hidden = false;
+    placeSugg(inp, box);
+  }
+  function placeSugg(inp, box) {
+    box.style.top = ''; box.style.bottom = ''; box.style.maxHeight = '';
+    var r = inp.getBoundingClientRect();
+    var below = Math.max(0, window.innerHeight - r.bottom - 10);
+    var above = Math.max(0, r.top - 10);
+    var natural = Math.min(box.scrollHeight || 232, 232);
+    if (above > below) { box.style.top = 'auto'; box.style.bottom = 'calc(100% + 4px)'; }
+    box.style.maxHeight = Math.max(100, Math.min(natural, Math.max(above, below))) + 'px';
+  }
+  ACT.pickSugg = function (b) {
+    var q = currentQuote(); if (!q) return;
+    var it = (S.prices || []).filter(function (x) { return x.id === b.getAttribute('data-id'); })[0];
+    if (!it) return;
+    var f = findLine(q, b.getAttribute('data-line'));
+    if (!f) return;
+    f.it.desc = itemName(it);
+    if (it.cat) f.it.cat = it.cat;
+    if (it.unit) f.it.unit = it.unit;
+    f.it.matUnit = Number(it.mat) || 0;
+    f.it.labUnit = Number(it.lab) || 0;
+    if (it.equip != null) f.it.equipUnit = Number(it.equip) || 0;
+    if (it.extra != null) f.it.extraUnit = Number(it.extra) || 0;
+    logVersion(q, 'lines'); save();
+    viewQuote(q.id);
+  };
 
   function refresh(q) {
     var x = quoteTotal(q);
