@@ -517,6 +517,15 @@
     var t = tradesAll().filter(function (x) { return x.id === id; })[0];
     return t ? (t[lang()] || t.fr) : id;
   }
+  function defaultCatFor(tradeId) {
+    var counts = {};
+    (S.prices || []).forEach(function (it) {
+      if (it.trade === tradeId && it.cat) counts[it.cat] = (counts[it.cat] || 0) + 1;
+    });
+    var best = 'other', n = 0;
+    Object.keys(counts).forEach(function (k) { if (counts[k] > n) { n = counts[k]; best = k; } });
+    return best;
+  }
   function itemName(it, l) {
     var n = it.name || {};
     return n[l || lang()] || n.fr || n.en || '';
@@ -661,7 +670,8 @@
 
   function itemSheet(it) {
     var isNew = !it || !(S.prices || []).some(function (x) { return x.id === it.id; });
-    it = it || { id: uid('it'), trade: (myTrades()[0] || priceFilter.trade || D.trades[0].id), cat: 'other', name: { fr: '', ar: '', en: '' }, unit: 'u', mat: 0, lab: 0, src: 'custom' };
+    var defTrade = myTrades()[0] || priceFilter.trade || D.trades[0].id;
+    it = it || { id: uid('it'), trade: defTrade, cat: defaultCatFor(defTrade), name: { fr: '', ar: '', en: '' }, unit: 'u', mat: 0, lab: 0, src: 'custom' };
     sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(isNew ? t('lib.newItem') : t('lib.editItem')) + '</h3>' +
       '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
       '<label class="field"><span>' + esc(t('lib.trade')) + '</span><select class="inp" id="iTrade">' +
@@ -693,6 +703,14 @@
         '</div>') +
       (isNew ? '' : '<button class="btn full danger" style="margin-top:8px" data-act="delItem" data-id="' + it.id + '">' + ic('trash', 17) + ' ' + esc(t('common.delete')) + '</button>') +
       '<input type="hidden" id="iSrc" value="' + esc(it.src || 'custom') + '">');
+    var trSel = $('iTrade');
+    if (trSel) trSel.addEventListener('change', function () {
+      var cSel = $('iCat');
+      if (!cSel) return;
+      var used = {};
+      (S.prices || []).forEach(function (x) { if (x.trade === trSel.value) used[x.cat] = 1; });
+      if (!used[cSel.value]) cSel.value = defaultCatFor(trSel.value);
+    });
   }
   function itemDraft() {
     return {
