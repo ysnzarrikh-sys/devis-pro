@@ -91,7 +91,7 @@
     "pdf.project": "Projet", "pdf.deposit": "Acompte à la commande", "pdf.balance": "Reste à payer",
     "pdf.page": "Page", "pdf.print": "Enregistrer en PDF", "pdf.hint": "Choisissez « Enregistrer en PDF » dans la fenêtre d'impression.",
 
-    "settings.title": "Réglages", "trade.title": "Quel est votre métier ?", "trade.sub": "Vos articles passeront en premier dans la bibliothèque.", "trade.mine": "Mon métier", "trade.change": "Changer", "trade.saved": "Métier enregistré", "trade.none": "Pas encore choisi", "trade.later": "Plus tard",  "settings.lang": "Langue", "settings.defaults": "Valeurs par défaut",
+    "settings.title": "Réglages", "trade.title": "Quel est votre métier ?", "trade.sub": "Choisissez un ou plusieurs métiers. La bibliothèque n'affichera que leurs articles.", "trade.pick": "Enregistrer", "trade.hint": "Vous pouvez en choisir plusieurs.", "trade.needOne": "Choisissez au moins un métier.", "trade.up": "Monter", "trade.down": "Descendre", "trade.edge": "Déjà en bout de liste.", "trade.mine": "Mon métier", "trade.change": "Changer", "trade.saved": "Métier enregistré", "trade.none": "Pas encore choisi", "trade.later": "Plus tard",  "settings.lang": "Langue", "settings.defaults": "Valeurs par défaut",
     "settings.data": "Données", "settings.backup": "Exporter une sauvegarde",
     "settings.restore": "Restaurer une sauvegarde", "settings.wipe": "Tout effacer",
     "settings.storage": "Où sont mes données ?",
@@ -211,7 +211,7 @@
     "pdf.project": "المشروع", "pdf.deposit": "تسبيق عند الطلب", "pdf.balance": "الباقي للدفع",
     "pdf.page": "صفحة", "pdf.print": "حفظ بصيغة PDF", "pdf.hint": "اختر «حفظ بصيغة PDF» في نافذة الطباعة.",
 
-    "settings.title": "الإعدادات", "trade.title": "شنو هي المهنة ديالك؟", "trade.sub": "المقالات ديال مهنتك هي اللي كتجي فالأول فخزانة الأثمنة.", "trade.mine": "المهنة ديالي", "trade.change": "بدّل", "trade.saved": "المهنة تسجلت", "trade.none": "مازال ما تختارت", "trade.later": "من بعد",  "settings.lang": "اللغة", "settings.defaults": "القيم الافتراضية",
+    "settings.title": "الإعدادات", "trade.title": "شنو هي المهنة ديالك؟", "trade.sub": "ختار وحدة ولا كثر من مهنة. خزانة الأثمنة غادي تبان فيها غير المقالات ديالهم.", "trade.pick": "سجل", "trade.hint": "تقدر تختار كثر من وحدة.", "trade.needOne": "ختار على الأقل مهنة وحدة.", "trade.up": "طلع", "trade.down": "نزل", "trade.edge": "راه فآخر اللائحة.", "trade.mine": "المهنة ديالي", "trade.change": "بدّل", "trade.saved": "المهنة تسجلت", "trade.none": "مازال ما تختارت", "trade.later": "من بعد",  "settings.lang": "اللغة", "settings.defaults": "القيم الافتراضية",
     "settings.data": "البيانات", "settings.backup": "تصدير نسخة احتياطية",
     "settings.restore": "استرجاع نسخة", "settings.wipe": "حذف كل شيء",
     "settings.storage": "أين تُحفظ بياناتي؟",
@@ -330,7 +330,7 @@
     "pdf.project": "Project", "pdf.deposit": "Deposit on order", "pdf.balance": "Balance due",
     "pdf.page": "Page", "pdf.print": "Save as PDF", "pdf.hint": "Choose \"Save as PDF\" in the print dialog.",
 
-    "settings.title": "Settings", "trade.title": "What is your trade?", "trade.sub": "Your trade's articles come first in the price library.", "trade.mine": "My trade", "trade.change": "Change", "trade.saved": "Trade saved", "trade.none": "Not chosen yet", "trade.later": "Later",  "settings.lang": "Language", "settings.defaults": "Defaults",
+    "settings.title": "Settings", "trade.title": "What is your trade?", "trade.sub": "Pick one or more trades. The library will show only their articles.", "trade.pick": "Save", "trade.hint": "You can pick several.", "trade.needOne": "Pick at least one trade.", "trade.up": "Move up", "trade.down": "Move down", "trade.edge": "Already at the end of the list.", "trade.mine": "My trade", "trade.change": "Change", "trade.saved": "Trade saved", "trade.none": "Not chosen yet", "trade.later": "Later",  "settings.lang": "Language", "settings.defaults": "Defaults",
     "settings.data": "Data", "settings.backup": "Export a backup",
     "settings.restore": "Restore a backup", "settings.wipe": "Erase everything",
     "settings.storage": "Where is my data?",
