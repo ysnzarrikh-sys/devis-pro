@@ -133,3 +133,13 @@ Un compte (e-mail + mot de passe) permet de retrouver les mêmes devis, clients 
 Tout reste modifiable et supprimable comme le reste de la bibliothèque. Le bandeau de l'écran rappelle que les prix sont indicatifs.
 
 **Mise à jour de la bibliothèque.** Les articles livrés avec l'app arrivent chez un utilisateur qui a déjà des données : `seedPrices()` ajoute seulement les articles qu'il n'a jamais eus (`S.seedN` retient le dernier article livré). Ceux qu'il a supprimés ne reviennent pas et ses corrections de prix sont gardées.
+
+## Choix du métier (correction demandée le 26 décembre)
+
+**Un métier, une fois.** À la première ouverture, l'app demande « Quel est votre métier ? » et affiche les métiers avec le nombre d'articles de chacun. Le choix est enregistré (`settings.mainTrade`) et l'écran de choix ne revient plus. On le change quand on veut depuis Réglages → « Mon métier » → « Changer ».
+
+**Sa bibliothèque commence par son métier.** L'écran Bibliothèque s'ouvre sur la pastille « Mon métier » : seuls les articles de son métier s'affichent, et le compteur en haut dit combien. « Tous » montre la bibliothèque entière, son métier en premier, les autres ensuite. Plus de liste de dix-huit métiers avec des prix indicatifs offerte à tout le monde à l'ouverture.
+
+**Partout ailleurs.** « Nouvel article » propose son métier par défaut. Dans un devis, le sélecteur de la bibliothèque liste d'abord les articles de son métier, puis les autres.
+
+Les prix livrés restent indicatifs (le bandeau le dit) et tout reste modifiable et supprimable.
