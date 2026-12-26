@@ -134,12 +134,12 @@ Tout reste modifiable et supprimable comme le reste de la bibliothèque. Le band
 
 **Mise à jour de la bibliothèque.** Les articles livrés avec l'app arrivent chez un utilisateur qui a déjà des données : `seedPrices()` ajoute seulement les articles qu'il n'a jamais eus (`S.seedN` retient le dernier article livré). Ceux qu'il a supprimés ne reviennent pas et ses corrections de prix sont gardées.
 
-## Choix du métier (correction demandée le 26 décembre)
+## Choix des métiers (correction demandée le 26 décembre)
 
-**Un métier, une fois.** À la première ouverture, l'app demande « Quel est votre métier ? » et affiche les métiers avec le nombre d'articles de chacun. Le choix est enregistré (`settings.mainTrade`) et l'écran de choix ne revient plus. On le change quand on veut depuis Réglages → « Mon métier » → « Changer ».
+**Après l'inscription, l'app demande les métiers.** L'écran « Quel est votre métier ? » liste les métiers avec leur nombre d'articles ; on en coche un ou plusieurs (par exemple Informatique & Réseau **et** Caméras de surveillance), un compteur suit la sélection, « Enregistrer » valide. Le choix est gardé dans `settings.trades` et l'écran ne revient plus. On le change depuis Réglages → « Mon métier » → « Changer ».
 
-**Sa bibliothèque commence par son métier.** L'écran Bibliothèque s'ouvre sur la pastille « Mon métier » : seuls les articles de son métier s'affichent, et le compteur en haut dit combien. « Tous » montre la bibliothèque entière, son métier en premier, les autres ensuite. Plus de liste de dix-huit métiers avec des prix indicatifs offerte à tout le monde à l'ouverture.
+**La bibliothèque ne montre que ses métiers.** À l'ouverture, la pastille « Mon métier » est active : seuls les articles des métiers choisis apparaissent, avec leurs prix, et le compteur en haut dit combien. S'il a coché plusieurs métiers, une pastille par métier permet d'en isoler un. « Tous » reste en bout de rangée pour voir la bibliothèque entière, mais ce n'est jamais la vue par défaut.
 
-**Partout ailleurs.** « Nouvel article » propose son métier par défaut. Dans un devis, le sélecteur de la bibliothèque liste d'abord les articles de son métier, puis les autres.
+**Chaque article se règle sur place.** L'article s'ouvre en feuille : nom (français, arabe, anglais), unité, prix matériaux, main-d'œuvre, catégorie. « Monter » et « Descendre » changent sa place dans son métier, et la liste suit. Le « + » ajoute un article, « + Nouveau métier » et « + Nouvelle catégorie » restent disponibles dans la même feuille.
 
 Les prix livrés restent indicatifs (le bandeau le dit) et tout reste modifiable et supprimable.
