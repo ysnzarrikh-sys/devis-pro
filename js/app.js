@@ -1148,7 +1148,11 @@
     if (!f) return;
     f.it.desc = itemName(it);
     if (it.cat) f.it.cat = it.cat;
-    if (it.unit) f.it.unit = it.unit;
+    if (it.unit) {
+      /* changer d'unité (m² -> unité) remet la quantité à 1 : 24 m² ne veut rien dire pour 24 caméras */
+      if (f.it.unit && it.unit !== f.it.unit) f.it.qty = 1;
+      f.it.unit = it.unit;
+    }
     f.it.matUnit = Number(it.mat) || 0;
     f.it.labUnit = Number(it.lab) || 0;
     if (it.equip != null) f.it.equipUnit = Number(it.equip) || 0;
