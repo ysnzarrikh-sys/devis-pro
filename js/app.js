@@ -118,7 +118,7 @@
   $('sheet').addEventListener('click', function (e) { if (e.target.id === 'sheet') closeSheet(); });
 
   /* ---------- navigation ---------- */
-  function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+  function go(hash) { if (hash !== '#/trade') tradeDraft = null; if (location.hash === hash) route(); else location.hash = hash; }
   window.addEventListener('hashchange', route);
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-go]');
@@ -543,47 +543,70 @@
     if (added) save();
   }
   var priceFilter = { q: '', trade: '', touched: false };
-  function mainTrade() { return (S.settings && S.settings.mainTrade) || ''; }
-  function priceTradeSel() { return priceFilter.touched ? priceFilter.trade : (mainTrade() || ''); }
+  var tradeDraft = null;
+  function myTrades() {
+    var s = S.settings || {};
+    var list = (s.trades || []).slice();
+    if (!list.length && s.mainTrade) list = [s.mainTrade];
+    return list.filter(function (id) { return tradesAll().some(function (x) { return x.id === id; }); });
+  }
+  function hasTrades() { return myTrades().length > 0; }
+  function isMine(tradeId) { return myTrades().indexOf(tradeId) >= 0; }
+  function priceTradeSel() { return priceFilter.touched ? priceFilter.trade : (hasTrades() ? 'mine' : ''); }
   function tradesOrdered() {
-    var mt = mainTrade();
-    if (!mt) return tradesAll();
-    var first = tradesAll().filter(function (x) { return x.id === mt; });
-    var rest = tradesAll().filter(function (x) { return x.id !== mt; });
-    return first.concat(rest);
+    var mine = myTrades();
+    if (!mine.length) return tradesAll();
+    var first = mine.map(function (id) { return tradesAll().filter(function (x) { return x.id === id; })[0]; });
+    var rest = tradesAll().filter(function (x) { return mine.indexOf(x.id) < 0; });
+    return first.filter(Boolean).concat(rest);
   }
 
   function tradeChips() {
     var sel = priceTradeSel();
-    var mt = mainTrade();
-    var mine = mt ? '<button data-act="priceTrade" data-t="' + mt + '" class="' + (sel === mt ? 'on' : '') + '">' + esc(t('trade.mine')) + '</button>' : '';
+    var mine = myTrades();
+    var head = mine.length ? '<button data-act="priceTrade" data-t="mine" class="' + (sel === 'mine' ? 'on' : '') + '">' + esc(t('trade.mine')) + '</button>' : '';
+    var one = mine.length > 1 ? mine.map(function (id) {
+      var tr = tradesAll().filter(function (x) { return x.id === id; })[0];
+      return '<button data-act="priceTrade" data-t="' + id + '" class="' + (sel === id ? 'on' : '') + '">' + esc(tr ? (tr[lang()] || tr.fr) : id) + '</button>';
+    }).join('') : '';
     var all = '<button data-act="priceTrade" data-t="" class="' + (sel === '' ? 'on' : '') + '">' + esc(t('common.all')) + '</button>';
-    return mine + all + tradesOrdered().filter(function (tr) { return tr.id !== mt; }).map(function (tr) {
-      return '<button data-act="priceTrade" data-t="' + tr.id + '" class="' + (sel === tr.id ? 'on' : '') + '">' + esc(tr[lang()] || tr.fr) + '</button>';
-    }).join('');
+    return head + one + all;
   }
 
   /* ================= CHOIX DU MÉTIER ================= */
   function viewTrade() {
-    setTabs(mainTrade() ? 'settings' : '');
-    setTop({ title: t('trade.title'), sub: t('trade.sub'), back: !!mainTrade() });
-    var cur = mainTrade();
+    setTabs(hasTrades() ? 'settings' : '');
+    setTop({ title: t('trade.title'), sub: t('trade.sub'), back: hasTrades() });
+    if (!Array.isArray(tradeDraft)) tradeDraft = myTrades().slice();
+    var cur = tradeDraft;
     var rows = tradesAll().map(function (tr) {
       var n = (S.prices || []).filter(function (it) { return it.trade === tr.id; }).length;
-      return '<div class="item" data-act="pickTrade" data-id="' + tr.id + '" style="' + (cur === tr.id ? 'box-shadow:0 0 0 2px var(--blue) inset' : '') + '">' +
+      var on = cur.indexOf(tr.id) >= 0;
+      return '<div class="item" data-act="toggleTrade" data-id="' + tr.id + '" style="' + (on ? 'box-shadow:0 0 0 2px var(--blue) inset' : '') + '">' +
         '<div class="av">' + esc((tr[lang()] || tr.fr).slice(0, 1).toUpperCase()) + '</div>' +
         '<div class="grow"><div class="t">' + esc(tr[lang()] || tr.fr) + '</div>' +
         '<div class="s">' + n + ' ' + esc(t('lib.items')) + '</div></div>' +
-        (cur === tr.id ? '<div class="amt" style="color:var(--blue)">' + ic('check', 20) + '</div>' : '') + '</div>';
+        '<div class="amt" style="color:var(--blue)">' + (on ? ic('check', 20) : '') + '</div></div>';
     }).join('');
     view.innerHTML = '<div class="card tight" style="padding:0;overflow:hidden">' + rows + '</div>' +
-      (cur ? '' : '<button class="btn ghost full" style="margin-top:12px" data-go="#/home">' + esc(t('trade.later')) + '</button>');
+      '<div class="tiny muted" style="text-align:center;padding:10px 0 4px">' + esc(t('trade.hint')) + '</div>' +
+      '<button class="btn full" style="margin-top:8px" data-act="saveTrades" id="saveTradesBtn">' + esc(t('trade.pick')) + ' <span id="tradeCount">(' + cur.length + ')</span></button>' +
+      (hasTrades() ? '<button class="btn ghost full" style="margin-top:8px" data-go="#/home">' + esc(t('trade.later')) + '</button>' : '');
   }
-  ACT.pickTrade = function (b) {
+  ACT.toggleTrade = function (b) {
+    var id = b.getAttribute('data-id');
+    var i = tradeDraft.indexOf(id);
+    if (i >= 0) tradeDraft.splice(i, 1); else tradeDraft.push(id);
+    viewTrade();
+  };
+  ACT.saveTrades = function () {
+    if (!tradeDraft.length) return toast(t('trade.needOne'));
     S.settings = S.settings || {};
-    S.settings.mainTrade = b.getAttribute('data-id');
+    S.settings.trades = tradeDraft.slice();
+    delete S.settings.mainTrade;
     priceFilter.trade = ''; priceFilter.touched = false;
     save();
+    tradeDraft = null;
     toast(t('trade.saved'));
     go('#/home');
   };
@@ -593,12 +616,14 @@
     var q = (priceFilter.q || '').toLowerCase();
     var sel = priceTradeSel();
     var list = (S.prices || []).filter(function (it) {
-      if (sel && it.trade !== sel) return false;
+      if (sel === 'mine' && !isMine(it.trade)) return false;
+      if (sel && sel !== 'mine' && it.trade !== sel) return false;
       if (!q) return true;
       var n = ((it.name && (it.name.fr + ' ' + it.name.ar + ' ' + it.name.en)) || '').toLowerCase();
       return n.indexOf(q) >= 0;
     });
-    setTop({ title: t('lib.title'), sub: list.length + ' ' + t('lib.items') + (sel ? ' · ' + tradeName(sel) : ''), back: true });
+    var subName = sel === 'mine' ? myTrades().map(tradeName).join(' · ') : (sel ? tradeName(sel) : '');
+    setTop({ title: t('lib.title'), sub: list.length + ' ' + t('lib.items') + (subName ? ' · ' + subName : ''), back: true });
     var groups = {};
     list.forEach(function (it) { (groups[it.trade] = groups[it.trade] || []).push(it); });
     var h = '<div class="card tight"><div class="row between" style="gap:8px;margin-bottom:10px">' +
@@ -636,7 +661,7 @@
 
   function itemSheet(it) {
     var isNew = !it || !(S.prices || []).some(function (x) { return x.id === it.id; });
-    it = it || { id: uid('it'), trade: (mainTrade() || priceFilter.trade || D.trades[0].id), cat: 'other', name: { fr: '', ar: '', en: '' }, unit: 'u', mat: 0, lab: 0, src: 'custom' };
+    it = it || { id: uid('it'), trade: (myTrades()[0] || priceFilter.trade || D.trades[0].id), cat: 'other', name: { fr: '', ar: '', en: '' }, unit: 'u', mat: 0, lab: 0, src: 'custom' };
     sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(isNew ? t('lib.newItem') : t('lib.editItem')) + '</h3>' +
       '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
       '<label class="field"><span>' + esc(t('lib.trade')) + '</span><select class="inp" id="iTrade">' +
@@ -661,6 +686,11 @@
         '<label class="field"><span>' + esc(t('lib.nameEn')) + '</span><input class="inp" id="ncEn" dir="ltr"></label>' +
         '<button class="btn sm full" data-act="saveCatInline">' + esc(t('common.save')) + '</button></div>' +
       '<button class="btn full" data-act="saveItem" data-id="' + it.id + '">' + esc(t('common.save')) + '</button>' +
+      (isNew ? '' :
+        '<div class="row" style="gap:8px;margin-top:8px">' +
+        '<button class="btn sm ghost grow" data-act="moveItem" data-dir="-1" data-id="' + it.id + '">' + ic('up', 16) + ' ' + esc(t('trade.up')) + '</button>' +
+        '<button class="btn sm ghost grow" data-act="moveItem" data-dir="1" data-id="' + it.id + '">' + ic('down', 16) + ' ' + esc(t('trade.down')) + '</button>' +
+        '</div>') +
       (isNew ? '' : '<button class="btn full danger" style="margin-top:8px" data-act="delItem" data-id="' + it.id + '">' + ic('trash', 17) + ' ' + esc(t('common.delete')) + '</button>') +
       '<input type="hidden" id="iSrc" value="' + esc(it.src || 'custom') + '">');
   }
@@ -718,6 +748,19 @@
     if (it) { var i = S.prices.indexOf(it); S.prices[i] = rec; } else S.prices.unshift(rec);
     save(); closeSheet(); viewPrices(); toast(t('toast.saved'));
   };
+  ACT.moveItem = function (b) {
+    var id = b.getAttribute('data-id');
+    var dir = Number(b.getAttribute('data-dir')) || 0;
+    var arr = S.prices || [];
+    var i = arr.map(function (x) { return x.id; }).indexOf(id);
+    if (i < 0) return;
+    var trade = arr[i].trade;
+    var j = i + dir;
+    while (j >= 0 && j < arr.length && arr[j].trade !== trade) j += dir;
+    if (j < 0 || j >= arr.length) return toast(t('trade.edge'));
+    var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    save(); itemSheet(arr[j]);
+  };
   ACT.delItem = function (b) {
     if (!confirm(t('common.confirmDelete'))) return;
     var id = b.getAttribute('data-id');
@@ -743,10 +786,8 @@
   /* choix d'articles depuis le devis */
   ACT.libSheet = function (b) {
     var secId = b.getAttribute('data-sec');
-    var mt = mainTrade();
     var pick = (S.prices || []).slice().sort(function (a, b2) {
-      var am = mt && a.trade === mt ? 0 : 1, bm = mt && b2.trade === mt ? 0 : 1;
-      return am - bm;
+      return (isMine(a.trade) ? 0 : 1) - (isMine(b2.trade) ? 0 : 1);
     });
     var rows = pick.map(function (it) {
       return '<div class="item" data-act="addLib" data-id="' + it.id + '" data-sec="' + secId + '" data-n="' + esc((itemName(it) + ' ' + it.name.fr + ' ' + it.name.ar + ' ' + it.name.en + ' ' + tradeName(it.trade)).toLowerCase()) + '">' +
@@ -1937,7 +1978,7 @@
         '</div></div>' +
       '<div class="card tight"><div class="row between"><b class="small">' + esc(t('trade.mine')) + '</b>' +
         '<button class="small" style="color:var(--blue);font-weight:600" data-go="#/trade">' + esc(t('trade.change')) + '</button></div>' +
-        '<div class="small muted" style="margin-top:6px">' + esc(mainTrade() ? tradeName(mainTrade()) : t('trade.none')) + '</div></div>' +
+        '<div class="small muted" style="margin-top:6px">' + esc(hasTrades() ? myTrades().map(tradeName).join(' · ') : t('trade.none')) + '</div></div>' +
       '<div class="card tight"><div class="row between"><b class="small">' + esc(t('calc.title')) + '</b>' +
         '<button class="small" style="color:var(--blue);font-weight:600" data-go="#/calc">' + esc(t('calc.open')) + '</button></div>' +
         '<div class="small muted" style="margin-top:6px">' + esc(t('calc.sub')) + '</div></div>' +
@@ -2113,7 +2154,7 @@
     if (h === '#/invoices') return viewInvoices();
     if (h.indexOf('#/invoice/') === 0) return viewInvoice(h.slice(10));
     if (!S.company && h.indexOf('#/company') !== 0) { viewCompany(); return; }
-    if (!mainTrade() && (h === '' || h === '#/' || h === '#/home')) { viewTrade(); return; }
+    if (!hasTrades() && (h === '' || h === '#/' || h === '#/home')) { viewTrade(); return; }
     if (h.indexOf('#/quote/') === 0) { viewQuote(h.slice(8)); return; }
     if (h === '#/quotes') return viewQuotes();
     if (h === '#/clients') return viewClients();
