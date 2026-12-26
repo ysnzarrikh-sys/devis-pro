@@ -164,3 +164,26 @@ Les prix sont des prix publics TTC constatés chez des revendeurs marocains le 2
 | Switch PoE, moniteur | toko.ma, medyoutek.com | TP-Link LS108GP 699 DH, moniteur Hikvision 22" 950 DH |
 
 La main-d'œuvre (`lab`) est une estimation de départ alignée sur les articles déjà présents dans la bibliothèque (100–150 DH par caméra, 180–300 DH par enregistreur, 0 sur les consommables). Ce n'est pas un prix de marché : chaque ligne reste modifiable dans l'application.
+
+### Gamme caméras complétée (26 décembre 2026)
+
+48 caméras Hikvision supplémentaires, une ligne par référence, ajoutées à la suite des 43 articles ci-dessus (99 articles « Caméras de surveillance » au total). Chaque famille et chaque palier de résolution vendu au Maroc y est représenté, pas le catalogue Hikvision entier. La référence reste en tête du nom, donc elle apparaît dans la liste et s'imprime sur le devis, et la recherche la trouve même partielle (« 2CD », « 2783 », « 2CE19 »).
+
+| Famille | Références ajoutées | Fourchette relevée |
+| --- | --- | --- |
+| Turbo HD 2 MP (dôme, bullet, ColorVu, varifocale) | DS-2CE76D0T-EXLMF, DS-2CE16D0T-EXLF, DS-2CE5AD8T-VPIT3ZF | 170 – 810 DH |
+| Turbo HD 3K / 6 MP (dôme, turret, bullet, ColorVu, audio 2 voies) | DS-2CE76K0T-EXLMF, DS-2CE76K0T-LMFS, DS-2CE78K0T-LTS, DS-2CE16K0T-LTS, DS-2CE70KF0T-LMFS | 170 – 380 DH |
+| Turbo HD 4K / 8 MP (turret ColorVu, bullet, varifocale motorisée) | DS-2CE72KF3TP-DLS, DS-2CE16U1T-ITF, DS-2CE19U1T-IT3ZF, DS-2CE79U7T-AIT3ZF, DS-2CE5AU1T-VPIT3ZF, DS-2CE76U0T-LMF, DS-2CE59U7T-AVPIT3ZF | 370 – 1 740 DH |
+| Turbo HD 5 MP (dôme, ColorVu, varifocale motorisée) | DS-2CE76H0T-ITMF, DS-2CE10KF0T-LFS, DS-2CE19H0T-IT3ZE, DS-2CE5AH0T-VPIT3ZE | 420 – 1 250 DH |
+| IP Value / EasyIP 2-4 MP | DS-2CD1123G0E-I, DS-2CD1043G0-I | 409 – 590 DH |
+| IP ColorVu (2, 5, 6 MP) | DS-2CD1027G0-L, DS-2CD1057G0-L, DS-2CD1067G2-L, DS-2CD1367G2-L | 545 – 820 DH |
+| IP hybride 8 MP et audio 2 voies | DS-2CD1083G2-LIU, DS-2CD1183G2-LIU, DS-2CD1063G2-LIUF-SL, DS-2CD1383G2-LIUF-SL | 760 – 1 299 DH |
+| IP varifocale motorisée 2-6 MP | DS-2CD1623G0-IZ, DS-2CD1653G0-IZ, DS-2CD1763G2-LIZU | 1 085 – 1 420 DH |
+| IP fisheye 180° | DS-2CD2955G0-ISU | 2 050 DH |
+| AcuSense IP 4-8 MP (fixe et motorisée, avec ou sans audio/sirène) | DS-2CD2T46G2-4I, DS-2CD2643G2-IZS, DS-2CD2743G2-IZS, DS-2CD2766G2-IZS, DS-2CD2783G2-IZS, DS-2CD2186G2-ISU, DS-2CD2T86G2-4I, DS-2CD2646G2-IZSU/SL, DS-2CD2686G2-IZSU/SL | 1 550 – 5 130 DH |
+| Panoramique 180° et dual-lens | DS-2CD2366G2P-ISU/SL, DS-2CD6825G0/C-I | 1 609 – 5 500 DH |
+| PTZ (analogique 4", IP 4"/5"/8", DarkFighter) | DS-2AE4225TI-D, DS-2DE4225IW-DE, DS-2DE5225W-AE, DS-2DF8425IX-AEL | 3 055 – 16 660 DH |
+
+Boutiques relevées pour cette vague : disismaroc.com (catalogue IP et analogique, prix affichés produit par produit), rightech.ma (125 références Hikvision, prix TTC), dartech.ma, agadir-informatique.ma, wafaplus.com, camerahikvisionmaroc.com, masec.ma. Quand deux boutiques divergeaient, la ligne prend le milieu de la fourchette (exemple DS-2CD2783G2-IZS : 1 490 chez DISIS, 1 619 chez Agadir Informatique, retenu 1 550).
+
+Deux points à savoir avant de quoter : le marché marocain est irrégulier sur les prix (un modèle 8 MP motorisé peut sortir moins cher qu'un 6 MP selon les arrivages — c'est le cas du DS-2CD2783G2-IZS face au DS-2CD2766G2-IZS), donc vérifier le prix fournisseur du jour avant d'envoyer un devis ferme. Les caméras sont classées uniquement dans « Caméras de surveillance » ; les enregistreurs, disques et câbles restent dans les deux métiers.
