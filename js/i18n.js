@@ -455,7 +455,7 @@
       "sync.errLimit": "Trop de tentatives. Réessayez dans une minute.",
       "sync.errNet": "Pas de connexion au serveur. Réessayez quand le réseau revient.",
       "sync.note": "Vos données restent lisibles hors ligne sur cet appareil.",
-      "sync.account": "Compte", "sync.expired": "Session expirée. Reconnectez-vous pour retrouver la synchronisation."
+      "sync.account": "Connecter la synchronisation", "sync.offAccount": "Compte actif sur cet appareil, pas encore relié à la synchronisation.", "sync.expired": "Session expirée. Reconnectez-vous pour retrouver la synchronisation."
     },
     ar: {
       "auth.modeCloud": "حساب (متزامن)", "auth.modeLocal": "هذا الجهاز",
@@ -550,7 +550,7 @@
       "sync.errLimit": "محاولات كثيرة. عاود من بعد دقيقة.",
       "sync.errNet": "ما كاينش اتصال بالسيرفر. عاود منين ترجع الشبكة.",
       "sync.note": "المعطيات كيبقاو مقروءة بلا أنترنت فهاد الجهاز.",
-      "sync.account": "الحساب", "sync.expired": "الجلسة سالات. عاود دخل باش ترجع المزامنة."
+      "sync.account": "ربط المزامنة", "sync.offAccount": "الحساب خدام فهاد الجهاز، ما مربوطش بالمزامنة بعد.", "sync.expired": "الجلسة سالات. عاود دخل باش ترجع المزامنة."
     },
     en: {
       "auth.modeCloud": "Account (synced)", "auth.modeLocal": "This device",
@@ -645,7 +645,7 @@
       "sync.errLimit": "Too many attempts. Try again in a minute.",
       "sync.errNet": "No connection to the server. Try again when the network is back.",
       "sync.note": "Your data stays readable offline on this device.",
-      "sync.account": "Account", "sync.expired": "Session expired. Sign in again to resume sync."
+      "sync.account": "Connect sync", "sync.offAccount": "Account active on this device, not connected to sync yet.", "sync.expired": "Session expired. Sign in again to resume sync."
     }
   };
   ['fr', 'ar', 'en'].forEach(function (l) {
