@@ -520,7 +520,7 @@
   function defaultCatFor(tradeId) {
     var counts = {};
     (S.prices || []).forEach(function (it) {
-      if (it.trade === tradeId && it.cat) counts[it.cat] = (counts[it.cat] || 0) + 1;
+      if (itemInTrade(it, tradeId) && it.cat) counts[it.cat] = (counts[it.cat] || 0) + 1;
     });
     var best = 'other', n = 0;
     Object.keys(counts).forEach(function (k) { if (counts[k] > n) { n = counts[k]; best = k; } });
@@ -545,7 +545,9 @@
     for (var i = S.seedN; i < D.prices.length; i++) {
       if (have['lib-' + i]) continue;
       var p = D.prices[i];
-      S.prices.push({ id: 'lib-' + i, trade: p.trade, cat: p.cat, name: { fr: p.fr, ar: p.ar, en: p.en }, unit: p.unit, mat: p.mat, lab: p.lab, src: 'lib' });
+      var rec = { id: 'lib-' + i, trade: p.trade, cat: p.cat, name: { fr: p.fr, ar: p.ar, en: p.en }, unit: p.unit, mat: p.mat, lab: p.lab, src: 'lib' };
+      if (p.trades && p.trades.length) rec.trades = p.trades.slice();
+      S.prices.push(rec);
       added++;
     }
     if (S.seedN !== D.prices.length) { S.seedN = D.prices.length; added = added || 1; }
@@ -561,6 +563,14 @@
   }
   function hasTrades() { return myTrades().length > 0; }
   function isMine(tradeId) { return myTrades().indexOf(tradeId) >= 0; }
+  /* un article peut appartenir à plusieurs métiers (ex. une caméra IP Hikvision :
+     informatique & réseau ET caméras de surveillance). item.trades est optionnel. */
+  function itemTrades(it) {
+    if (it && it.trades && it.trades.length) return it.trades;
+    return (it && it.trade) ? [it.trade] : [];
+  }
+  function itemInTrade(it, tradeId) { return itemTrades(it).indexOf(tradeId) >= 0; }
+  function itemInMyTrades(it) { return itemTrades(it).some(isMine); }
   function priceTradeSel() { return priceFilter.touched ? priceFilter.trade : (hasTrades() ? 'mine' : ''); }
   function tradesOrdered() {
     var mine = myTrades();
@@ -589,7 +599,7 @@
     if (!Array.isArray(tradeDraft)) tradeDraft = myTrades().slice();
     var cur = tradeDraft;
     var rows = tradesAll().map(function (tr) {
-      var n = (S.prices || []).filter(function (it) { return it.trade === tr.id; }).length;
+      var n = (S.prices || []).filter(function (it) { return itemInTrade(it, tr.id); }).length;
       var on = cur.indexOf(tr.id) >= 0;
       var dim = (!on && cur.length >= 2) ? 'opacity:.5' : '';
       return '<div class="item" data-act="toggleTrade" data-id="' + tr.id + '" style="' + (on ? 'box-shadow:0 0 0 2px var(--blue) inset' : dim) + '">' +
@@ -625,19 +635,23 @@
 
   function viewPrices() {
     setTabs('settings');
-    var q = (priceFilter.q || '').toLowerCase();
+    var q = normTxt(priceFilter.q || '');
+    var toks = q ? q.split(' ').filter(Boolean) : [];
     var sel = priceTradeSel();
     var list = (S.prices || []).filter(function (it) {
-      if (sel === 'mine' && !isMine(it.trade)) return false;
-      if (sel && sel !== 'mine' && it.trade !== sel) return false;
-      if (!q) return true;
-      var n = ((it.name && (it.name.fr + ' ' + it.name.ar + ' ' + it.name.en)) || '').toLowerCase();
-      return n.indexOf(q) >= 0;
+      if (sel === 'mine' && !itemInMyTrades(it)) return false;
+      if (sel && sel !== 'mine' && !itemInTrade(it, sel)) return false;
+      if (!toks.length) return true;
+      /* recherche par mots : tous les mots doivent être présents, accents et casse ignorés,
+         dans le nom (fr/ar/en) ou dans la référence du modèle */
+      var n = normTxt((it.name && (it.name.fr + ' ' + it.name.ar + ' ' + it.name.en)) || '');
+      for (var i = 0; i < toks.length; i++) if (n.indexOf(toks[i]) < 0) return false;
+      return true;
     });
     var subName = sel === 'mine' ? myTrades().map(tradeName).join(' · ') : (sel ? tradeName(sel) : '');
     setTop({ title: t('lib.title'), sub: list.length + ' ' + t('lib.items') + (subName ? ' · ' + subName : ''), back: true });
     var groups = {};
-    list.forEach(function (it) { (groups[it.trade] = groups[it.trade] || []).push(it); });
+    list.forEach(function (it) { var g = (sel && sel !== 'mine') ? sel : it.trade; (groups[g] = groups[g] || []).push(it); });
     var h = '<div class="card tight"><div class="row between" style="gap:8px;margin-bottom:10px">' +
         '<input class="inp grow" id="pQ" placeholder="' + esc(t('lib.search')) + '" value="' + esc(priceFilter.q) + '">' +
         '<button class="iconbtn" data-act="newItem">' + ic('plus', 20) + '</button></div>' +
@@ -766,6 +780,7 @@
       src: ($('iSrc') && $('iSrc').value) || 'custom'
     };
     S.prices = S.prices || [];
+    if (it && it.trades && it.trades.length && it.trade === rec.trade) rec.trades = it.trades.slice();
     if (it) { var i = S.prices.indexOf(it); S.prices[i] = rec; } else S.prices.unshift(rec);
     save(); closeSheet(); viewPrices(); toast(t('toast.saved'));
   };
@@ -808,7 +823,7 @@
   ACT.libSheet = function (b) {
     var secId = b.getAttribute('data-sec');
     var pick = (S.prices || []).slice().sort(function (a, b2) {
-      return (isMine(a.trade) ? 0 : 1) - (isMine(b2.trade) ? 0 : 1);
+      return (itemInMyTrades(a) ? 0 : 1) - (itemInMyTrades(b2) ? 0 : 1);
     });
     var rows = pick.map(function (it) {
       return '<div class="item" data-act="addLib" data-id="' + it.id + '" data-sec="' + secId + '" data-n="' + esc((itemName(it) + ' ' + it.name.fr + ' ' + it.name.ar + ' ' + it.name.en + ' ' + tradeName(it.trade)).toLowerCase()) + '">' +
@@ -1091,7 +1106,7 @@
   }
   function suggPool() {
     var mine = myTrades();
-    return (S.prices || []).filter(function (it) { return !mine.length || mine.indexOf(it.trade) >= 0; });
+    return (S.prices || []).filter(function (it) { return !mine.length || itemInMyTrades(it); });
   }
   function hideSugg(inp) {
     var box = inp.parentNode ? inp.parentNode.querySelector('.sugg') : null;
