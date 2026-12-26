@@ -143,3 +143,24 @@ Tout reste modifiable et supprimable comme le reste de la bibliothèque. Le band
 **Chaque article se règle sur place.** L'article s'ouvre en feuille : nom (français, arabe, anglais), unité, prix matériaux, main-d'œuvre, catégorie. « Monter » et « Descendre » changent sa place dans son métier, et la liste suit. Le « + » ajoute un article, « + Nouveau métier » et « + Nouvelle catégorie » restent disponibles dans la même feuille.
 
 Les prix livrés restent indicatifs (le bandeau le dit) et tout reste modifiable et supprimable.
+
+## Catalogue Hikvision (26 décembre 2026)
+
+43 articles Hikvision / vidéosurveillance ajoutés à la bibliothèque, répartis entre « Caméras de surveillance » et « Informatique & Réseau ». Un article peut appartenir aux deux métiers : il apparaît alors dans les deux filtres, une seule fois dans la liste (champ `trades` de l'article).
+
+### Base des prix
+
+Les prix sont des prix publics TTC constatés chez des revendeurs marocains le 26 décembre 2026, arrondis au dirham. Quand deux boutiques donnaient des prix différents, on a pris le milieu de la fourchette ; la référence de chaque famille est indiquée ci-dessous pour pouvoir revérifier.
+
+| Famille | Boutiques utilisées | Exemples relevés |
+| --- | --- | --- |
+| Caméras analogiques Turbo HD | dartech.ma, disismaroc.com, gigabit.ma, khattabishop.ma, peaksolutions.ma | dôme 2 MP DS-2CE76D0T-EXIMF 117–140 DH, bullet 3K DS-2CE16K0T-EXLF 230 DH, bullet 5 MP DS-2CE16H0T-ITF 280 DH |
+| Caméras IP (2/4/6 MP, ColorVu, varifocale, WiFi) | camerahikvisionmaroc.com, amkoy.ma, integratel.ma | bullet 2 MP DS-2CD1023G2-LIU 333 DH, dôme 4 MP DS-2CD1143G2-LIU 500 DH, varifocale 4 MP DS-2CD1643G2-LIZU 1 083 DH |
+| PTZ | camerahikvisionmaroc.com, h-tech.ma | DS-2DE2A404IW-DE3 2 000 DH, DS-2DE4425IW-DE 3 333 DH, TandemVu 32x 6 667 DH |
+| NVR | next-info.ma | 4 canaux 1 290 DH, 8 canaux PoE 1 790 DH, 16 canaux 2 870 DH |
+| DVR | rightech.ma, hsystem.ma | 4 canaux 650 DH, 8 canaux 990 DH, 16 canaux 1 600 DH |
+| Disques durs WD Purple | nadi.ma | 1 To 670 DH, 2 To 990 DH, 4 To 1 440 DH, 8 To 2 770 DH |
+| Câble et accessoires | avsolution.ma, simca.ma, dartech.ma, indusmarket.ma, rightech.ma | Cat6 305 m 885 DH, RG59+alim 100 m 248 DH, boîtier 12V 5A 98 DH, BNC lot de 10 120 DH, boîte DS-1280ZJ-XS 145 DH |
+| Switch PoE, moniteur | toko.ma, medyoutek.com | TP-Link LS108GP 699 DH, moniteur Hikvision 22" 950 DH |
+
+La main-d'œuvre (`lab`) est une estimation de départ alignée sur les articles déjà présents dans la bibliothèque (100–150 DH par caméra, 180–300 DH par enregistreur, 0 sur les consommables). Ce n'est pas un prix de marché : chaque ligne reste modifiable dans l'application.
