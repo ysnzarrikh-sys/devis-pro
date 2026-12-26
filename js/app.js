@@ -2182,7 +2182,7 @@
   function syncLine() {
     if (!window.DPSync) return '';
     var st = window.DPSync.status();
-    if (!window.DPSync.signedIn()) return st.expired ? t('sync.expired') : t('sync.off');
+    if (!window.DPSync.signedIn()) return st.expired ? t('sync.expired') : (S.account ? t('sync.offAccount') : t('sync.off'));
     var map = { off: t('sync.off'), idle: t('sync.idle'), syncing: t('sync.syncing'), ok: t('sync.ok'), error: t('sync.error'), offline: t('sync.offline') };
     var s = (window.DPSync.email() || '') + ' · ' + (map[st.status] || '');
     if (st.at && st.status === 'ok') s += ' · ' + t('sync.last') + ' ' + new Date(st.at).toLocaleTimeString();
