@@ -1,0 +1,10 @@
+# DEVIS PRO — en-têtes HTTP servis par l'hébergeur (Netlify lit ce fichier).
+# Le manifeste doit être servi en JSON, sinon certains navigateurs refusent
+# l'installation « Ajouter à l'écran d'accueil ».
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+
+# Le service worker doit être revalidé à chaque visite, pour qu'une mise à jour
+# de l'application arrive tout de suite au lieu de rester bloquée en cache.
+/sw.js
+  Cache-Control: no-cache
