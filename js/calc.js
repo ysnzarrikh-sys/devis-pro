@@ -11,7 +11,7 @@
 
   /* ---------- une ligne ---------- */
   function lineTotals(line, defaultMarginPct) {
-    var qty = num(line.qty);
+    var qty = Math.max(0, num(line.qty));
     var mat = num(line.matUnit), lab = num(line.labUnit), eq = num(line.equipUnit), ex = num(line.extraUnit);
     var unitCost = r2(mat + lab + eq + ex);
     var manual = line.sellUnit !== '' && line.sellUnit !== null && line.sellUnit !== undefined;
@@ -61,7 +61,7 @@
     t.other = r2(other);
     t.directCost = r2(t.linesCost + transport + other);
 
-    t.overheadPct = num(q.overheadPct);
+    t.overheadPct = Math.max(0, num(q.overheadPct));
     t.overhead = r2(t.directCost * t.overheadPct / 100);
     t.totalCost = r2(t.directCost + t.overhead);
 
@@ -69,17 +69,20 @@
     t.sellSubtotal = r2(t.lineSell + transport + other);
 
     t.discountType = q.discountType === 'pct' ? 'pct' : 'amount';
-    var dv = num(q.discountValue);
+    var dv = Math.max(0, num(q.discountValue));
     t.discountValue = dv;
-    t.discount = r2(t.discountType === 'pct' ? t.sellSubtotal * dv / 100 : Math.min(dv, t.sellSubtotal));
+    t.discount = r2(t.discountType === 'pct'
+      ? t.sellSubtotal * Math.min(dv, 100) / 100
+      : Math.min(dv, t.sellSubtotal));
     if (t.discount < 0) t.discount = 0;
+    if (t.discount > t.sellSubtotal) t.discount = t.sellSubtotal;
 
     t.taxable = r2(t.sellSubtotal - t.discount);
-    t.vatPct = num(q.vatPct);
+    t.vatPct = Math.min(100, Math.max(0, num(q.vatPct)));
     t.vat = r2(t.taxable * t.vatPct / 100);
     t.totalInclTax = r2(t.taxable + t.vat);
 
-    t.depositPct = num(q.depositPct);
+    t.depositPct = Math.min(100, Math.max(0, num(q.depositPct)));
     t.deposit = r2(t.totalInclTax * t.depositPct / 100);
     t.balance = r2(t.totalInclTax - t.deposit);
 
@@ -226,3 +229,4 @@
     words: { fr: frWords, en: enWords, ar: arWords }
   };
 });
+

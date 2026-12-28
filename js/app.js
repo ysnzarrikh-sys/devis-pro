@@ -2003,7 +2003,7 @@
         '<tr><td>' + esc(T_('totals.sell')) + '</td><td class="r">' + m(x.sellSubtotal) + '</td></tr>' +
         (x.discount ? '<tr><td>' + esc(T_('totals.discount')) + '</td><td class="r">− ' + m(x.discount) + '</td></tr>' : '') +
         '<tr><td>' + esc(T_('totals.taxable')) + '</td><td class="r">' + m(x.taxable) + '</td></tr>' +
-        '<tr><td>' + esc(T_('totals.vat')) + ' ' + num(q.vatPct) + '%</td><td class="r">' + m(x.vat) + '</td></tr>' +
+        '<tr><td>' + esc(T_('totals.vat')) + ' ' + num(x.vatPct) + '%</td><td class="r">' + m(x.vat) + '</td></tr>' +
         '<tr class="dttc"><td>' + esc(T_('totals.ttc')) + '</td><td class="r">' + m(x.totalInclTax) + '</td></tr>' +
         pay + '</table></div>' +
       ((function () {
@@ -2330,3 +2330,4 @@
     if (m) setTimeout(function () { ACT.pdf({ getAttribute: function () { return decodeURIComponent(m[1]); } }); }, 80);
   } catch (e) {}
 })();
+
