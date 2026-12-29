@@ -185,9 +185,9 @@
           '<button data-act="authMode" data-mode="cloud" class="' + (cloud ? 'on' : '') + '">' + esc(t('auth.modeCloud')) + '</button>' +
           '<button data-act="authMode" data-mode="local" class="' + (cloud ? '' : 'on') + '">' + esc(t('auth.modeLocal')) + '</button>' +
         '</div>' +
+        '<button class="btn full ghost" style="margin-top:10px" data-act="demo">' + esc(t('auth.demo')) + '</button>' +
+        '<div class="tiny muted" style="text-align:center;margin-top:6px;margin-bottom:14px">' + esc(t('auth.demoHint')) + '</div>' +
         body +
-        '<button class="btn full ghost" style="margin-top:12px" data-act="demo">' + esc(t('auth.demo')) + '</button>' +
-        '<div class="tiny muted" style="text-align:center;margin-top:6px">' + esc(t('auth.demoHint')) + '</div>' +
       '</div>';
   }
   ACT.authMode = function (b) { authMode = b.getAttribute('data-mode'); route(); };
