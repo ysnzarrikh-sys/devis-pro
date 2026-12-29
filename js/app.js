@@ -483,8 +483,7 @@
   ACT.delClient = function (b) {
     var id = b.getAttribute('data-id');
     var used = S.quotes.filter(function (q) { return q.customerId === id; }).length;
-    if (used && !confirm(t('common.confirmDelete'))) return;
-    if (!confirm(t('common.confirmDelete'))) return;
+    if (!confirm(t('common.confirmDelete') + (used ? ' — ' + used + ' ' + t('quotes.title').toLowerCase() : ''))) return;
     S.customers = S.customers.filter(function (c) { return c.id !== id; });
     save(); closeSheet(); toast(t('toast.deleted')); route();
   };
@@ -2003,7 +2002,7 @@
         '<tr><td>' + esc(T_('totals.sell')) + '</td><td class="r">' + m(x.sellSubtotal) + '</td></tr>' +
         (x.discount ? '<tr><td>' + esc(T_('totals.discount')) + '</td><td class="r">− ' + m(x.discount) + '</td></tr>' : '') +
         '<tr><td>' + esc(T_('totals.taxable')) + '</td><td class="r">' + m(x.taxable) + '</td></tr>' +
-        '<tr><td>' + esc(T_('totals.vat')) + ' ' + num(x.vatPct) + '%</td><td class="r">' + m(x.vat) + '</td></tr>' +
+        '<tr><td>' + esc(T_('totals.vat')) + ' ' + num(q.vatPct) + '%</td><td class="r">' + m(x.vat) + '</td></tr>' +
         '<tr class="dttc"><td>' + esc(T_('totals.ttc')) + '</td><td class="r">' + m(x.totalInclTax) + '</td></tr>' +
         pay + '</table></div>' +
       ((function () {
@@ -2159,9 +2158,20 @@
       fr.onload = function () {
         try {
           var data = JSON.parse(fr.result);
-          if (!data || !data.v) throw new Error('bad');
-          if (!confirm(t('settings.restoreQ'))) return;
-          S = data; save(); applyLang(); toast(t('toast.restored')); go('#/home');
+          if (!data || data.v !== 1 || !Array.isArray(data.customers) || !Array.isArray(data.quotes)) throw new Error('bad');
+          var base = blank();
+          if (!confirm(t('settings.restoreQ') + ' — ' + data.customers.length + ' / ' + data.quotes.length)) return;
+          S = {
+            v: 1,
+            account: data.account || null,
+            company: data.company || null,
+            customers: data.customers,
+            quotes: data.quotes,
+            invoices: Array.isArray(data.invoices) ? data.invoices : [],
+            cats: Array.isArray(data.cats) ? data.cats : [],
+            settings: Object.assign({}, base.settings, (data.settings && typeof data.settings === 'object') ? data.settings : {})
+          };
+          save(); applyLang(); toast(t('toast.restored')); go('#/home');
         } catch (e) { toast(t('toast.badBackup')); }
       };
       fr.readAsText(file); f.value = '';
