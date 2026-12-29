@@ -126,7 +126,8 @@
       var v = Math.floor(n / s[0]);
       if (!v) return;
       if (s[0] === 1e3) {
-        parts.push(v === 1 ? 'mille' : frHundreds(v) + ' mille');
+        var hv = frHundreds(v).replace(/(cents|vingts)$/, function (m) { return m.slice(0, -1); });
+        parts.push(v === 1 ? 'mille' : hv + ' mille');
       } else {
         parts.push(frHundreds(v) + ' ' + s[1] + (v > 1 ? 's' : ''));
       }
@@ -204,14 +205,16 @@
       en: { u: cur === 'MAD' ? 'dirhams' : cur, c: 'cents', and: 'and' },
       ar: { u: 'درهماً', c: 'سنتيماً', and: 'و' }
     }[lang] || { u: cur, c: 'centimes', and: 'et' };
+    var uName = (whole === 1 && lang !== 'ar') ? names.u.replace(/s$/, '') : names.u;
+    var cName = (cents === 1 && lang !== 'ar') ? names.c.replace(/s$/, '') : names.c;
     var w;
     if (lang === 'ar') w = arWords(whole) + ' ' + names.u;
-    else if (lang === 'en') w = enWords(whole) + ' ' + names.u;
-    else w = frWords(whole) + ' ' + names.u;
+    else if (lang === 'en') w = enWords(whole) + ' ' + uName;
+    else w = frWords(whole) + ' ' + uName;
     if (cents) {
       if (lang === 'ar') w += ' و' + arWords(cents) + ' ' + names.c;
-      else if (lang === 'en') w += ' ' + names.and + ' ' + enWords(cents) + ' ' + names.c;
-      else w += ' ' + names.and + ' ' + frWords(cents) + ' ' + names.c;
+      else if (lang === 'en') w += ' ' + names.and + ' ' + enWords(cents) + ' ' + cName;
+      else w += ' ' + names.and + ' ' + frWords(cents) + ' ' + cName;
     }
     return w.charAt(0).toUpperCase() + w.slice(1);
   }
@@ -229,4 +232,5 @@
     words: { fr: frWords, en: enWords, ar: arWords }
   };
 });
+
 
