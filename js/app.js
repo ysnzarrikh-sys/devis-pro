@@ -1187,8 +1187,8 @@
     h += totalsHTML(q);
 
     h += '<div class="btnrow" style="margin-bottom:20px">' +
-      '<button class="btn grow" data-act="pdf" data-id="' + q.id + '">' + ic('print', 18) + ' ' + esc(t('pdf.btn')) + '</button>' +
-      ((q.lang || lang()) !== 'ar' ? '<button class="btn ghost" data-act="pdfDownload" data-id="' + q.id + '">' + ic('print', 18) + ' ' + esc(t('pdf.download')) + '</button>' : '') +
+      '<button class="btn" data-act="pdf" data-id="' + q.id + '">' + ic('print', 18) + ' PDF</button>' +
+      ((q.lang || lang()) !== 'ar' ? '<button class="btn ghost grow" data-act="pdfDownload" data-id="' + q.id + '">' + ic('print', 18) + ' ' + esc(t('pdf.download')) + '</button>' : '') +
       '<button class="btn ghost" data-act="share" data-id="' + q.id + '">' + ic('share', 18) + '</button>' +
       '<button class="btn ghost" data-act="dupQuote" data-id="' + q.id + '">' + ic('copy', 18) + '</button>' +
       '<button class="btn danger" data-act="delQuote" data-id="' + q.id + '">' + ic('trash', 18) + '</button>' +
