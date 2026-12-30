@@ -268,8 +268,8 @@
     } catch (e) { return 'جهاز'; }
   }
 
-  function mergeColl(coll, localItems, localDel, remoteItems, remoteDel, conflicts) {
-    var base = (meta().recs || {})[coll] || {};
+  function mergeColl(coll, localItems, localDel, remoteItems, remoteDel, conflicts, baseAll) {
+    var base = ((baseAll || {})[coll]) || {};
     var byId = {}, order = [];
     (localItems || []).forEach(function (x) { if (x && x.id) { byId[x.id] = x; order.push(x.id); } });
     (remoteItems || []).forEach(function (x) {
@@ -299,7 +299,7 @@
     };
   }
 
-  function merge(local, remote) {
+  function merge(local, remote, baseAll) {
     remote = remote || {};
     var out = {
       company: local.company,
@@ -313,7 +313,7 @@
     }
     var conflicts = (local.conflicts || []).slice();
     COLL.forEach(function (c) {
-      var m = mergeColl(c, local[c], (local.del || {})[c], remote[c], (remote.del || {})[c], conflicts);
+      var m = mergeColl(c, local[c], (local.del || {})[c], remote[c], (remote.del || {})[c], conflicts, baseAll);
       out[c] = m.items;
       out.del = out.del || {};
       out.del[c] = m.del;
@@ -407,9 +407,11 @@
     st.busy = true;
     setStatus('syncing');
     var before = JSON.stringify([state.company, state.customers, state.quotes]);
+    /* la base = ce qui était synchronisé avant cette passe ; stamp() réécrit META, donc on la copie avant */
+    var baseSnap = JSON.parse(JSON.stringify(meta().recs || {}));
     var local = stamp(state);
     return pull().then(function (remote) {
-      var merged = merge(local, remote);
+      var merged = merge(local, remote, baseSnap);
       var out = applyPayload(state, merged);
       var same = JSON.stringify(merged) === JSON.stringify(remote);
       absorb(merged);
