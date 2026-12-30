@@ -15,9 +15,29 @@
   function load() {
     try {
       var raw = JSON.parse(localStorage.getItem(KEY));
-      if (raw && raw.v === 1) return raw;
+      if (raw && raw.v === 1) { fixQuoteDates(raw); return raw; }
     } catch (e) {}
     return blank();
+  }
+  /* un devis sans date est un devis qui imprimera une date vide : on la remet à la source */
+  function fixQuoteDates(st) {
+    if (!st || !st.quotes) return st;
+    var today = iso();
+    st.quotes.forEach(function (q) {
+      if (!q.date) {
+        var c = String(q.createdAt || q.created || '').slice(0, 10);
+        q.date = /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : today;
+      }
+      if (!q.validUntil) {
+        var vd = Number((st.company && st.company.validityDays) || 30);
+        var p = String(q.date).split('-');
+        if (p.length === 3) {
+          var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + vd);
+          q.validUntil = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+        }
+      }
+    });
+    return st;
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); }
@@ -2079,6 +2099,13 @@
     en: { quote: 'QUOTE', date: 'Date', valid: 'Valid until', client: 'Client', designation: 'Description', qty: 'Qty', unit: 'Unit', unitPrice: 'Unit price', total: 'Total', subtotal: 'Subtotal', taxable: 'Total excl. tax', discount: 'Discount', vat: 'VAT', totalTTC: 'TOTAL', deposit: 'Deposit', balance: 'Balance', conditions: 'Terms', bank: 'Bank', project: 'Project' }
   };
   function frDate(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || ''); }
+  /* jamais de « Date : » vide : date du devis, sinon date de création, sinon aujourd'hui */
+  function pdfDate(q) {
+    var c = String((q && (q.date || q.createdAt || q.created)) || '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(c)) return frDate(c);
+    var d = new Date();
+    return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+  }
   function addDays(iso, days) {
     var p = String(iso || '').split('-'); if (p.length !== 3) return '';
     var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + (Number(days) || 30));
@@ -2087,6 +2114,11 @@
   ACT.pdfDownload = function (b) {
     var q = quote(b.getAttribute('data-id')); if (!q) return;
     if (!window.DP_PDF) { toast(t('toast.badBackup') || 'PDF'); return; }
+    if (window.DP_PDF.hasArabic && !DP_PDF.hasArabic() && !b.__pdfTried) {
+      b.__pdfTried = 1;
+      DP_PDF.loadArabic('js/NotoSansArabic-Regular.ttf').then(function () { ACT.pdfDownload(b); }, function () { ACT.pdfDownload(b); });
+      return;
+    }
     var lg = (q.lang || lang()) === 'en' ? 'en' : 'fr';
     var co = S.company || {}, cu = customer(q.customerId) || {}, x = C.quoteTotals(q);
     var sections = (q.sections || []).map(function (s) {
@@ -2101,7 +2133,7 @@
     var data = {
       company: { name: co.name || '', legal: co.rc || '', ice: co.ice || '', if: co.if || '', patente: co.patente || '', cnss: co.cnss || '', address: co.address || '', city: co.city || '', phone: co.phone || '', email: co.email || '', bank: co.bank || '' },
       client: cu,
-      number: q.number || '', date: frDate(q.date), validUntil: q.validUntil ? frDate(q.validUntil) : addDays(q.date, co.validityDays || 30),
+      number: q.number || '', date: pdfDate(q), validUntil: q.validUntil ? frDate(q.validUntil) : addDays(q.date || iso(), co.validityDays || 30),
       status: t('status.' + (q.status || 'draft')),
       project: q.title || '',
       sections: sections, totals: x,
