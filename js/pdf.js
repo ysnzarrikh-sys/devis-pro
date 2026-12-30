@@ -223,7 +223,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     function kind(c) {
       if (isAr(c)) return 'ar';
       if ((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) ||
-        (c >= 0xC0 && c <= 0x24F) || c === 0x20) return 'ltr';
+        (c >= 0xC0 && c <= 0x24F)) return 'ltr';
       return 'n';
     }
     for (i = 0; i < s.length; i++) {
@@ -347,6 +347,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
               this.cur.ops.push('BT /F3 ' + size + ' Tf ' + tr + '1 0 0 1 ' + px.toFixed(2) + ' ' + y.toFixed(2) + ' Tm <' + ('0000' + gid.toString(16)).slice(-4) + '> Tj ET');
             }
             cx += (maxR - minL);
+            x = cx;
           } else {
             /* repli (node) : avances de la police */
             hexs = '';
@@ -362,8 +363,9 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
         } else {
           var str = '';
           for (j = 0; j < seg.cps.length; j++) str += String.fromCharCode(seg.cps[j]);
-          this.cur.ops.push('BT /F1 ' + size + ' Tf 0 Tr ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' Td (' + esc(str) + ') Tj ET');
-          x += tw(str, size);
+          this.cur.ops.push('BT /F1 ' + size + ' Tf 0 Tr ' + cx.toFixed(2) + ' ' + y.toFixed(2) + ' Td (' + esc(str) + ') Tj ET');
+          cx += tw(str, size);
+          x = cx;
         }
       }
       return;
