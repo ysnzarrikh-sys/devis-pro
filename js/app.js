@@ -11,7 +11,7 @@
 
   /* ---------- état ---------- */
   var S = load();
-  function blank() { return { v: 1, account: null, company: null, customers: [], quotes: [], invoices: [], cats: [], settings: { lang: 'fr' } }; }
+  function blank() { return { v: 1, account: null, company: null, customers: [], quotes: [], invoices: [], cats: [], gone: {}, settings: { lang: 'fr' } }; }
   function load() {
     try {
       var raw = JSON.parse(localStorage.getItem(KEY));
@@ -57,7 +57,11 @@
   function dLabel(s) { if (!s) return '—'; var p = String(s).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : s; }
 
   /* ---------- accès données ---------- */
-  function customer(id) { return S.customers.filter(function (c) { return c.id === id; })[0] || null; }
+  function customer(id) {
+    var c = S.customers.filter(function (x) { return x.id === id; })[0];
+    if (c) return c;
+    return (S.gone && id && S.gone[id]) || null;   /* client supprime : le devis garde son nom */
+  }
   function quote(id) { return S.quotes.filter(function (q) { return q.id === id; })[0] || null; }
   function nextNumber() {
     var y = String(new Date().getFullYear()).slice(2), m = String(new Date().getMonth() + 1).padStart(2, '0');
@@ -484,6 +488,8 @@
     var id = b.getAttribute('data-id');
     var used = S.quotes.filter(function (q) { return q.customerId === id; }).length;
     if (!confirm(t('common.confirmDelete') + (used ? ' — ' + used + ' ' + t('quotes.title').toLowerCase() : ''))) return;
+    var gone = customer(id);
+    if (gone) { S.gone = S.gone || {}; S.gone[id] = gone; }
     S.customers = S.customers.filter(function (c) { return c.id !== id; });
     save(); closeSheet(); toast(t('toast.deleted')); route();
   };
@@ -2169,6 +2175,7 @@
             quotes: data.quotes,
             invoices: Array.isArray(data.invoices) ? data.invoices : [],
             cats: Array.isArray(data.cats) ? data.cats : [],
+            gone: (data.gone && typeof data.gone === 'object' && !Array.isArray(data.gone)) ? data.gone : {},
             settings: Object.assign({}, base.settings, (data.settings && typeof data.settings === 'object') ? data.settings : {})
           };
           save(); applyLang(); toast(t('toast.restored')); go('#/home');
@@ -2340,4 +2347,5 @@
     if (m) setTimeout(function () { ACT.pdf({ getAttribute: function () { return decodeURIComponent(m[1]); } }); }, 80);
   } catch (e) {}
 })();
+
 
