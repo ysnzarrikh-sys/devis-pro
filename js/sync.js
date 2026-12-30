@@ -259,13 +259,28 @@
   }
 
   /* ---------- fusion ---------- */
-  function mergeColl(localItems, localDel, remoteItems, remoteDel) {
+  function contentSig(rec) { return JSON.stringify(rec, function (k, v) { return k === 'u' ? undefined : v; }); }
+  function deviceLabel() {
+    try {
+      var ua = navigator.userAgent || '';
+      if (/iPhone|Android|Mobile/i.test(ua)) return 'الهاتف';
+      return 'الحاسوب';
+    } catch (e) { return 'جهاز'; }
+  }
+
+  function mergeColl(coll, localItems, localDel, remoteItems, remoteDel, conflicts) {
+    var base = (meta().recs || {})[coll] || {};
     var byId = {}, order = [];
     (localItems || []).forEach(function (x) { if (x && x.id) { byId[x.id] = x; order.push(x.id); } });
     (remoteItems || []).forEach(function (x) {
       if (!x || !x.id) return;
       var o = byId[x.id];
       if (!o) { byId[x.id] = x; order.push(x.id); return; }
+      /* conflit : les deux côtés ont changé depuis la dernière synchro, et différemment */
+      var b = base[x.id], sl = contentSig(o), sr = contentSig(x);
+      if (b && sl !== b && sr !== b && sl !== sr) {
+        conflicts.push({ id: x.id, coll: coll, at: Date.now(), device: deviceLabel(), local: o, remote: x });
+      }
       if ((x.u || 0) > (o.u || 0)) byId[x.id] = x;
     });
     var dels = {};
@@ -296,11 +311,20 @@
       out.company = remote.company || null;
       out.companyAt = remote.companyAt;
     }
+    var conflicts = (local.conflicts || []).slice();
     COLL.forEach(function (c) {
-      var m = mergeColl(local[c], (local.del || {})[c], remote[c], (remote.del || {})[c]);
+      var m = mergeColl(c, local[c], (local.del || {})[c], remote[c], (remote.del || {})[c], conflicts);
       out[c] = m.items;
       out.del = out.del || {};
       out.del[c] = m.del;
+    });
+    /* on ne garde qu'un conflit par enregistrement, le plus récent */
+    var seen = {};
+    out.conflicts = conflicts.filter(function (k) {
+      if (!k || !k.id) return false;
+      if (seen[k.id]) return false;
+      seen[k.id] = 1;
+      return true;
     });
     return out;
   }
@@ -329,7 +353,41 @@
     out.company = p.company || null;
     COLL.forEach(function (c) { out[c] = p[c] || []; });
     out.del = p.del || {};
+    if (p.conflicts) out.conflicts = p.conflicts;
     return out;
+  }
+
+  /* résolution : on garde la version choisie à l'id d'origine, l'autre devient une copie étiquetée */
+  function resolveConflict(state, id, keep) {
+    var list = state.conflicts || [];
+    var c = null, i;
+    for (i = 0; i < list.length; i++) if (list[i].id === id) c = list[i];
+    if (!c) return state;
+    var chosen = keep === 'remote' ? c.remote : c.local;
+    var other = keep === 'remote' ? c.local : c.remote;
+    var coll = c.coll;
+    var items = (state[coll] || []).slice();
+    var idx = -1;
+    for (i = 0; i < items.length; i++) if (items[i] && items[i].id === id) idx = i;
+    chosen = JSON.parse(JSON.stringify(chosen));
+    chosen.u = Date.now();
+    if (idx >= 0) items[idx] = chosen; else items.push(chosen);
+    /* l'autre version n'est jamais jetée : copie clairement étiquetée */
+    var copy = JSON.parse(JSON.stringify(other));
+    var stamp = new Date();
+    var d = ('0' + stamp.getDate()).slice(-2) + '/' + ('0' + (stamp.getMonth() + 1)).slice(-2) + '/' + stamp.getFullYear();
+    var tag = ' (نسخة متعارضة · ' + d + ' · ' + (c.device || 'جهاز') + ')';
+    copy.id = id + '-conf-' + Date.now();
+    copy.conflictOf = id;
+    copy.u = Date.now() - 1;
+    if (coll === 'quotes') {
+      copy.number = (copy.number || '') + tag;
+      copy.status = copy.status || 'draft';
+    } else if (copy.name) copy.name = copy.name + tag;
+    items.push(copy);
+    state[coll] = items;
+    state.conflicts = list.filter(function (x) { return x.id !== id; });
+    return state;
   }
 
   /* session morte : jeton refusé, ou compte supprimé côté serveur (clé étrangère 23503) */
@@ -403,6 +461,8 @@
     readRecovery: readRecovery,
     adoptRecovery: adoptRecovery,
     setPassword: setPassword,
-    merge: merge
+    merge: merge,
+    resolveConflict: resolveConflict,
+    deviceLabel: deviceLabel
   };
 })(typeof window !== 'undefined' ? window : this);
