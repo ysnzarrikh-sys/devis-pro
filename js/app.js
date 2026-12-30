@@ -1082,6 +1082,7 @@
 
     h += '<div class="btnrow" style="margin-bottom:20px">' +
       '<button class="btn grow" data-act="pdf" data-id="' + q.id + '">' + ic('print', 18) + ' ' + esc(t('pdf.btn')) + '</button>' +
+      ((q.lang || lang()) !== 'ar' ? '<button class="btn ghost" data-act="pdfDownload" data-id="' + q.id + '">' + ic('print', 18) + ' ' + esc(t('pdf.download')) + '</button>' : '') +
       '<button class="btn ghost" data-act="share" data-id="' + q.id + '">' + ic('share', 18) + '</button>' +
       '<button class="btn ghost" data-act="dupQuote" data-id="' + q.id + '">' + ic('copy', 18) + '</button>' +
       '<button class="btn danger" data-act="delQuote" data-id="' + q.id + '">' + ic('trash', 18) + '</button>' +
@@ -2073,6 +2074,50 @@
   };
   ACT.closeDoc = function () { var h = $('docview'); if (h) h.classList.remove('on'); document.body.style.overflow = ''; };
   ACT.doPrint = function () { window.print(); };
+  var PDF_LABELS = {
+    fr: { quote: 'DEVIS', date: 'Date', valid: "Valable jusqu'au", client: 'Client', designation: 'Désignation', qty: 'Qté', unit: 'Unité', unitPrice: 'P.U. HT', total: 'Total HT', subtotal: 'Sous-total HT', taxable: 'Total HT', discount: 'Remise', vat: 'TVA', totalTTC: 'TOTAL TTC', deposit: 'Acompte', balance: 'Solde', conditions: 'Conditions', bank: 'Banque', project: 'Projet' },
+    en: { quote: 'QUOTE', date: 'Date', valid: 'Valid until', client: 'Client', designation: 'Description', qty: 'Qty', unit: 'Unit', unitPrice: 'Unit price', total: 'Total', subtotal: 'Subtotal', taxable: 'Total excl. tax', discount: 'Discount', vat: 'VAT', totalTTC: 'TOTAL', deposit: 'Deposit', balance: 'Balance', conditions: 'Terms', bank: 'Bank', project: 'Project' }
+  };
+  function frDate(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || ''); }
+  function addDays(iso, days) {
+    var p = String(iso || '').split('-'); if (p.length !== 3) return '';
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + (Number(days) || 30));
+    return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+  }
+  ACT.pdfDownload = function (b) {
+    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    if (!root.DP_PDF) { toast(t('toast.badBackup') || 'PDF'); return; }
+    var lg = (q.lang || lang()) === 'en' ? 'en' : 'fr';
+    var co = S.company || {}, cu = customer(q.customerId) || {}, x = C.quoteTotals(q);
+    var sections = (q.sections || []).map(function (s) {
+      return {
+        title: s.title || '',
+        items: (s.items || []).map(function (it) {
+          var lt = C.lineTotals(it, q.marginPct);
+          return { desc: it.desc || '', qty: lt.qty, unit: t('unit.' + (it.unit || 'u')), unitPrice: lt.sellUnit, total: lt.total };
+        })
+      };
+    });
+    var data = {
+      company: { name: co.name || '', legal: co.rc || '', ice: co.ice || '', if: co.if || '', patente: co.patente || '', cnss: co.cnss || '', address: co.address || '', city: co.city || '', phone: co.phone || '', email: co.email || '', bank: co.bank || '' },
+      client: cu,
+      number: q.number || '', date: frDate(q.date), validUntil: q.validUntil ? frDate(q.validUntil) : addDays(q.date, co.validityDays || 30),
+      status: t('status.' + (q.status || 'draft')),
+      project: q.title || '',
+      sections: sections, totals: x,
+      terms: (co.terms && (co.terms[lg] || co.terms.fr)) || '',
+      labels: PDF_LABELS[lg], currency: 'DH'
+    };
+    try {
+      var bytes = DP_PDF.quotePdf(data);
+      var blob = new Blob([bytes], { type: 'application/pdf' });
+      var a2 = document.createElement('a');
+      a2.href = URL.createObjectURL(blob);
+      a2.download = (q.number || 'devis') + '.pdf';
+      document.body.appendChild(a2); a2.click(); a2.remove();
+      toast(t('pdf.download'));
+    } catch (e) { toast(t('toast.badBackup') || 'PDF'); }
+  };
   function quoteText(q) {
     var x = quoteTotal(q), cu = customer(q.customerId) || {}, co = S.company || {};
     var L = q.lang || 'fr', T_ = function (k) { return (I[L] || I.fr)[k] || k; };

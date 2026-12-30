@@ -652,6 +652,9 @@
     Object.keys(EXTRA[l]).forEach(function (k) { if (!D[l][k]) D[l][k] = EXTRA[l][k]; });
   });
 
+  D.fr['pdf.download'] = 'Télécharger le PDF';
+  D.ar['pdf.download'] = 'تحميل PDF';
+  D.en['pdf.download'] = 'Download PDF';
   D.fr['demo.badge'] = 'EXEMPLE';
   D.fr['demo.note'] = 'Ces données sont un exemple pour voir comment l\'application marche. Elles ne sont ni comptées ni synchronisées.';
   D.fr['demo.clear'] = 'Supprimer l\'exemple';
