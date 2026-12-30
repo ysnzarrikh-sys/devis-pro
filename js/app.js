@@ -47,7 +47,14 @@
   function lang() { return S.settings.lang || 'fr'; }
   function t(k, vars) {
     var d = I[lang()] || I.fr;
-    var s = d[k] || I.fr[k] || k;
+    var s = d[k] != null ? d[k] : (I.fr[k] != null ? I.fr[k] : null);
+    if (s == null) {
+      /* clé absente : on affiche un mot lisible, jamais « status.undefined » */
+      var tail = String(k == null ? '' : k).split('.').pop();
+      if (!tail || tail === 'undefined' || tail === 'null' || tail === '') tail = String(k || '').split('.').pop() || '';
+      if (tail === 'undefined' || tail === 'null') tail = '';
+      s = tail ? tail.charAt(0).toUpperCase() + tail.slice(1) : '';
+    }
     if (vars) Object.keys(vars).forEach(function (v) { s = s.replace('{' + v + '}', vars[v]); });
     return s;
   }
@@ -493,7 +500,8 @@
 
   function quoteTotal(q) { return C.quoteTotals(q); }
   function statusBadge(st) {
-    var cls = { draft: '', sent: 'blue', accepted: 'green', rejected: 'red', expired: 'amber' }[st] || '';
+    st = st || 'draft';
+    var cls = { draft: '', sent: 'blue', accepted: 'green', rejected: 'red', expired: 'amber', invoiced: 'green' }[st] || '';
     return '<span class="badge ' + cls + '">' + esc(t('status.' + st)) + '</span>';
   }
 
@@ -629,7 +637,7 @@
       '<div class="btnrow" style="margin-bottom:12px;flex-wrap:nowrap;overflow:auto;-webkit-overflow-scrolling:touch">' +
       ['all', 'draft', 'sent', 'accepted', 'invoiced', 'rejected'].map(function (s) {
         return '<button class="btn sm ' + (qFilter === s ? '' : 'ghost') + '" data-act="qFilter" data-s="' + s + '" style="flex:none">' +
-          esc(s === 'all' ? t('common.all') : t('status.' + s)) + ' <span class="tiny" style="opacity:.7">' + counts[s] + '</span></button>';
+          esc(s === 'all' ? t('common.all') : t('status.' + s)) + ' <span class="tiny" style="opacity:.7">' + (counts[s] || 0) + '</span></button>';
       }).join('') + '</div>' +
       '<button class="btn ghost full" style="margin:4px 0 12px" data-go="#/invoices">' + ic('print', 17) + ' ' + esc(t('inv.title')) + ' (' + invN + ')</button>' +
       (list.length ? list.map(quoteRow).join('') :
