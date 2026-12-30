@@ -25,6 +25,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
 
 
   var AR = null; /* police chargée : { cmap, width, unitsPerEm, ... } */
+  var AR_FF = null; /* FontFace enregistrée pour la mesure navigateur */
 
   function isAr(cp) {
     return (cp >= 0x600 && cp <= 0x6FF) || (cp >= 0x750 && cp <= 0x77F) ||
@@ -605,10 +606,11 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     }).then(function (buf) {
       AR = parseTTF(buf);
       try {
-        if (typeof FontFace === 'function' && document.fonts && !document.fonts.check('12px DPArabic')) {
-          var ff = new FontFace('DPArabic', buf);
-          document.fonts.add(ff);
-          return ff.load().then(function () { return true; }, function () { return true; });
+        /* document.fonts.check() renvoie true pour une famille inconnue : on enregistre sans condition */
+        if (typeof FontFace === 'function' && document.fonts && !AR_FF) {
+          AR_FF = new FontFace('DPArabic', buf);
+          document.fonts.add(AR_FF);
+          return AR_FF.load().then(function () { return true; }, function () { return true; });
         }
       } catch (e) {}
       return true;
