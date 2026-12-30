@@ -2116,7 +2116,7 @@
     if (!window.DP_PDF) { toast(t('toast.badBackup') || 'PDF'); return; }
     if (window.DP_PDF.hasArabic && !DP_PDF.hasArabic() && !b.__pdfTried) {
       b.__pdfTried = 1;
-      DP_PDF.loadArabic('js/NotoSansArabic-Regular.ttf').then(function () { ACT.pdfDownload(b); }, function () { ACT.pdfDownload(b); });
+      DP_PDF.loadArabic('js/NotoSansArabic-Regular.ttf', 'js/NotoSansArabic-SemiBold.ttf').then(function () { ACT.pdfDownload(b); }, function () { ACT.pdfDownload(b); });
       return;
     }
     var lg = (q.lang || lang()) === 'en' ? 'en' : 'fr';
