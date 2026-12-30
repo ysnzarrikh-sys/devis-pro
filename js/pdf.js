@@ -190,8 +190,14 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     return t2 * size / 1000;
   }
 
+  /* ponctuation typographique : WinAnsi ne la connaît pas, on la ramène à un équivalent lisible */
+  var PUNCT = { '\u2014': '-', '\u2013': '-', '\u2012': '-', '\u2011': '-', '\u2010': '-',
+    '\u2019': "'", '\u2018': "'", '\u201B': "'", '\u201C': '"', '\u201D': '"', '\u00AB': '"', '\u00BB': '"',
+    '\u2026': '...', '\u00A0': ' ', '\u202F': ' ', '\u2009': ' ', '\u200B': '',
+    '\u00D7': 'x', '\u061F': '?', '\u060C': ',', '\u2212': '-' };
   function esc(s) {
     return String(s == null ? '' : s)
+      .replace(/[\u2010-\u2015\u2018-\u201F\u00AB\u00BB\u2026\u00A0\u202F\u2009\u200B\u00D7\u061F\u060C\u2212]/g, function (c) { return PUNCT[c] != null ? PUNCT[c] : c; })
       .replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
       .replace(/[^\x00-\xFF]/g, '?');
   }
