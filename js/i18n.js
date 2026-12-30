@@ -652,5 +652,18 @@
     Object.keys(EXTRA[l]).forEach(function (k) { if (!D[l][k]) D[l][k] = EXTRA[l][k]; });
   });
 
+  D.fr['demo.badge'] = 'EXEMPLE';
+  D.fr['demo.note'] = 'Ces données sont un exemple pour voir comment l\'application marche. Elles ne sont ni comptées ni synchronisées.';
+  D.fr['demo.clear'] = 'Supprimer l\'exemple';
+  D.fr['demo.cleared'] = 'Exemple supprimé';
+  D.ar['demo.badge'] = 'مثال';
+  D.ar['demo.note'] = 'هاد الداتا غير مثال باش تشوف كيفاش كيخدم التطبيق. ما كتتحسبش و ما كتتزامنش.';
+  D.ar['demo.clear'] = 'حيّد المثال';
+  D.ar['demo.cleared'] = 'تحيد المثال';
+  D.en['demo.badge'] = 'SAMPLE';
+  D.en['demo.note'] = 'This is sample data so you can see how the app works. It is not counted and not synced.';
+  D.en['demo.clear'] = 'Remove the sample';
+  D.en['demo.cleared'] = 'Sample removed';
+
   root.DPI18N = D;
 })(typeof self !== 'undefined' ? self : this);

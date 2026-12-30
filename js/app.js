@@ -22,7 +22,7 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); }
     catch (e) { toast('Stockage plein. Exportez une sauvegarde.'); }
-    if (window.DPSync) { try { window.DPSync.schedule(S); } catch (e) {} }
+    if (window.DPSync) { try { window.DPSync.schedule(syncState()); } catch (e) {} }
   }
   function lang() { return S.settings.lang || 'fr'; }
   function t(k, vars) {
@@ -339,7 +339,6 @@
     if (!S.company.currency) S.company.currency = 'MAD';
     D.langs.forEach(function (l) { if (!S.company.terms[l]) S.company.terms[l] = D.sampleCompany.terms[l]; });
     save();
-    if (!S.customers.length) seedSamples(false);
     go('#/home');
   };
 
@@ -362,11 +361,37 @@
   }
 
   /* ================= EXEMPLES ================= */
+  function tagDemo(list) {
+    (list || []).forEach(function (x) { if (x) x.demo = true; });
+    return list;
+  }
   function seedSamples(force) {
     if (!S.company || force) S.company = JSON.parse(JSON.stringify(D.sampleCompany));
-    if (force || !S.customers.length) S.customers = JSON.parse(JSON.stringify(D.sampleCustomers));
-    if (force || !S.quotes.length) S.quotes = JSON.parse(JSON.stringify(D.sampleQuotes));
+    if (force || !S.customers.length) S.customers = tagDemo(JSON.parse(JSON.stringify(D.sampleCustomers)));
+    if (force || !S.quotes.length) S.quotes = tagDemo(JSON.parse(JSON.stringify(D.sampleQuotes)));
+    if (S.account) S.account.demo = true;
     save();
+  }
+  function demoCount() {
+    return (S.customers || []).filter(function (x) { return x.demo; }).length +
+           (S.quotes || []).filter(function (x) { return x.demo; }).length +
+           (S.invoices || []).filter(function (x) { return x.demo; }).length;
+  }
+  function demoBadge() { return '<span class="badge ambe" style="font-size:10px">' + esc(t('demo.badge')) + '</span>'; }
+  function demoBanner() {
+    if (!demoCount()) return '';
+    return '<div class="card" style="border-color:#c9a227;margin-bottom:12px">' +
+      '<div class="row between" style="gap:8px"><b style="font-size:13px">' + esc(t('demo.badge')) + '</b>' +
+      '<button class="btn sm" data-act="clearDemo">' + esc(t('demo.clear')) + '</button></div>' +
+      '<div class="small muted" style="margin-top:6px">' + esc(t('demo.note')) + '</div></div>';
+  }
+  /* a sample must never leave the device: no backup, no sync */
+  function syncState() {
+    var c = JSON.parse(JSON.stringify(S));
+    ['customers', 'quotes', 'invoices'].forEach(function (k) {
+      c[k] = (c[k] || []).filter(function (x) { return !x.demo; });
+    });
+    return c;
   }
 
   function quoteTotal(q) { return C.quoteTotals(q); }
@@ -389,7 +414,7 @@
       if (q.status === 'accepted') sum.profit += x.profit;
     });
     var recent = qs.slice(0, 4);
-    view.innerHTML =
+    view.innerHTML = demoBanner() +
       '<div class="hero"><div class="cap">' + esc(t('totals.ttc')) + ' — ' + esc(t('nav.quotes')) + '</div>' +
         '<div class="big">' + money(sum.total) + '</div>' +
         '<div class="stats">' +
@@ -419,7 +444,7 @@
       '<div class="av">' + esc((c ? (c.name || '?') : '?').slice(0, 1).toUpperCase()) + '</div>' +
       '<div class="grow"><div class="t" dir="auto">' + esc(q.projectTitle || q.number) + '</div>' +
       '<div class="s" dir="auto">' + esc(q.number) + ' · ' + esc(c ? (c.company || c.name) : '—') + ' · ' + dLabel(q.date) + '</div></div>' +
-      '<div style="text-align:end"><div class="amt">' + money(x.totalInclTax) + '</div><div style="margin-top:3px">' + statusBadge(q.status) + '</div></div></div>';
+      '<div style="text-align:end"><div class="amt">' + money(x.totalInclTax) + '</div><div style="margin-top:3px">' + statusBadge(q.status) + (q.demo ? ' ' + demoBadge() : '') + '</div></div></div>';
   }
 
   /* ================= CLIENTS ================= */
@@ -441,7 +466,7 @@
           '<div class="av">' + esc((c.name || '?').slice(0, 1).toUpperCase()) + '</div>' +
           '<div class="grow"><div class="t" dir="auto">' + esc(c.company || c.name) + '</div>' +
           '<div class="s" dir="auto">' + esc(c.company ? c.name + ' · ' : '') + esc(c.phone || '') + (c.city ? ' · ' + esc(c.city) : '') + '</div></div>' +
-          '<div class="amt muted" style="font-size:12.5px">' + n + ' ' + esc(t('nav.quotes')).toLowerCase() + '</div></div>';
+          '<div class="amt muted" style="font-size:12.5px">' + n + ' ' + esc(t('nav.quotes')).toLowerCase() + (c.demo ? ' · ' + demoBadge() : '') + '</div></div>';
       }).join('') :
         '<div class="empty"><div class="ico">' + ic('users', 24) + '</div><b>' + esc(t('clients.empty')) + '</b><div class="small" style="margin-top:6px">' + esc(t('clients.emptyHint')) + '</div>' +
         '<button class="btn" style="margin-top:16px" data-act="newClient">' + esc(t('clients.new')) + '</button></div>');
@@ -2150,7 +2175,7 @@
     });
   }
   ACT.backup = function () {
-    var blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+    var blob = new Blob([JSON.stringify(syncState(), null, 2)], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'devis-pro-sauvegarde-' + iso() + '.json';
@@ -2184,6 +2209,13 @@
       fr.readAsText(file); f.value = '';
     };
     f.click();
+  };
+  ACT.clearDemo = function () {
+    ['customers', 'quotes', 'invoices'].forEach(function (k) {
+      S[k] = (S[k] || []).filter(function (x) { return !x.demo; });
+    });
+    if (S.account && S.account.demo) S.account.demo = false;
+    save(); toast(t('demo.cleared')); route();
   };
   ACT.reloadSamples = function () {
     if (!confirm(t('settings.sample') + ' ?')) return;
