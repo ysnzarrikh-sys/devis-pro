@@ -26,6 +26,8 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
 
   var AR = null; /* police chargée : { cmap, width, unitsPerEm, ... } */
   var AR_FF = null; /* FontFace enregistrée pour la mesure navigateur */
+  var ARB = null, ARB_FF = null; /* graisse semibold pour les titres */
+  var AR_SIZE = 1.12; /* le Noto Sans Arabic lit un peu petit : on le remonte ~10pt pour du 9 */
 
   function isAr(cp) {
     return (cp >= 0x600 && cp <= 0x6FF) || (cp >= 0x750 && cp <= 0x77F) ||
@@ -181,7 +183,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
         cp = s.charCodeAt(i);
         t += isAr(cp) ? AR.adv1000(AR.gid(cp)) : (W[s.charAt(i)] == null ? 556 : W[s.charAt(i)]);
       }
-      return t * size / 1000;
+      return t * size * AR_SIZE / 1000;
     }
     var t2 = 0, c;
     for (var j = 0; j < s.length; j++) { c = W[s.charAt(j)]; t2 += (c == null ? 556 : c); }
@@ -288,7 +290,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
 
   /* positions réelles des caractères d'un run, mesurées par le navigateur (façonnage natif) */
   var M_SPAN = null;
-  function measureChars(str, size) {
+  function measureChars(str, size, fam) {
     if (typeof document === 'undefined' || !document.body || !document.createRange) return null;
     if (!M_SPAN) {
       M_SPAN = document.createElement('span');
@@ -296,7 +298,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
       document.body.appendChild(M_SPAN);
     }
     var sp = M_SPAN;
-    sp.style.font = size + 'px DPArabic';
+    sp.style.font = size + 'px ' + (fam || 'DPArabic');
     sp.style.direction = 'rtl';
     sp.textContent = str;
     var node = sp.firstChild;
@@ -311,7 +313,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
   }
 
   /* ---- construction du document ---- */
-  function Doc() { this.pages = []; this.cur = null; this.arGids = {}; this.foot = null; }
+  function Doc() { this.pages = []; this.cur = null; this.arGids = {}; this.arGidsB = {}; this.foot = null; }
   Doc.prototype.newPage = function () {
     this.cur = { ops: [], y: 0 };
     this.pages.push(this.cur);
@@ -320,15 +322,21 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
   Doc.prototype.text = function (s, x, y, size, bold) {
     s = String(s == null ? '' : s);
     if (hasAr(s) && AR) {
+      var useB = !!(bold && ARB);
+      var AF = useB ? ARB : AR;
+      var AFN = useB ? 'F4' : 'F3';
+      var AFF = useB ? 'DPArabicB' : 'DPArabic';
+      var asz = size * AR_SIZE;
+      var gset = useB ? this.arGidsB : this.arGids;
       var segs = segments(s), cx = x, i, j, hexs;
       for (i = 0; i < segs.length; i++) {
         var seg = segs[i];
         if (!seg.cps.length) continue;
         if (seg.f === 'F3') {
           var clusters = arClusters(seg.t);
-          var meas = measureChars(seg.t, size);
+          var meas = measureChars(seg.t, asz, AFF);
           var op, k, gid;
-          var tr = bold ? '2 Tr 0.35 w ' : '0 Tr ';
+          var tr = (bold && !useB) ? '2 Tr 0.35 w ' : '0 Tr ';
           if (meas && clusters.length) {
             /* bornes visuelles du run */
             var minL = Infinity, maxR = -Infinity;
@@ -341,10 +349,10 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
             }
             for (k = 0; k < clusters.length; k++) {
               var c2 = clusters[k];
-              gid = AR.gid(c2.cp);
-              this.arGids[gid] = 1;
+              gid = AF.gid(c2.cp);
+              gset[gid] = 1;
               var px = cx + (meas[c2.i0].x - minL);
-              this.cur.ops.push('BT /F3 ' + size + ' Tf ' + tr + '1 0 0 1 ' + px.toFixed(2) + ' ' + y.toFixed(2) + ' Tm <' + ('0000' + gid.toString(16)).slice(-4) + '> Tj ET');
+              this.cur.ops.push('BT /' + AFN + ' ' + asz.toFixed(2) + ' Tf ' + tr + '1 0 0 1 ' + px.toFixed(2) + ' ' + y.toFixed(2) + ' Tm <' + ('0000' + gid.toString(16)).slice(-4) + '> Tj ET');
             }
             cx += (maxR - minL);
             x = cx;
@@ -352,12 +360,12 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
             /* repli (node) : avances de la police */
             hexs = '';
             for (j = 0; j < seg.cps.length; j++) {
-              gid = AR.gid(seg.cps[j]);
-              this.arGids[gid] = 1;
+              gid = AF.gid(seg.cps[j]);
+              gset[gid] = 1;
               hexs += ('0000' + gid.toString(16)).slice(-4);
-              cx += AR.adv1000(gid) * size / 1000;
+              cx += AF.adv1000(gid) * asz / 1000;
             }
-            this.cur.ops.push('BT /F3 ' + size + ' Tf ' + tr + x.toFixed(2) + ' ' + y.toFixed(2) + ' Td <' + hexs + '> Tj ET');
+            this.cur.ops.push('BT /' + AFN + ' ' + asz.toFixed(2) + ' Tf ' + tr + x.toFixed(2) + ' ' + y.toFixed(2) + ' Td <' + hexs + '> Tj ET');
             x = cx;
           }
         } else {
@@ -391,40 +399,44 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     }
     var objs = {}, next = 1;
     var catId = next++, pagesId = next++, f1 = next++, f2 = next++;
-    var arIds = null;
+    var arIds = null, arIdsB = null;
     if (AR && Object.keys(this.arGids).length) {
       arIds = { file: next++, desc: next++, cid: next++, type0: next++ };
     }
+    if (ARB && Object.keys(this.arGidsB).length) {
+      arIdsB = { file: next++, desc: next++, cid: next++, type0: next++ };
+    }
     var pageIds = [], contentIds = [], i;
     for (i = 0; i < this.pages.length; i++) { pageIds.push(next++); contentIds.push(next++); }
-    var fontRes = '/F1 ' + f1 + ' 0 R /F2 ' + f2 + ' 0 R' + (arIds ? ' /F3 ' + arIds.type0 + ' 0 R' : '');
+    var fontRes = '/F1 ' + f1 + ' 0 R /F2 ' + f2 + ' 0 R' + (arIds ? ' /F3 ' + arIds.type0 + ' 0 R' : '') + (arIdsB ? ' /F4 ' + arIdsB.type0 + ' 0 R' : '');
 
     objs[catId] = enc('<< /Type /Catalog /Pages ' + pagesId + ' 0 R >>');
     objs[pagesId] = enc('<< /Type /Pages /Count ' + this.pages.length + ' /Kids [' + pageIds.map(function (id) { return id + ' 0 R'; }).join(' ') + '] >>');
     objs[f1] = enc('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     objs[f2] = enc('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
 
-    if (arIds) {
-      /* largeurs des glyphes utilisés */
-      var gids = Object.keys(this.arGids).map(Number).sort(function (a, b) { return a - b; });
+    function emitArabicFont(F, ids, gset, baseName) {
+      var gids = Object.keys(gset).map(Number).sort(function (a, b) { return a - b; });
       var wparts = [], k = 0;
       while (k < gids.length) {
         var start = gids[k], run = [start];
         while (k + 1 < gids.length && gids[k + 1] === gids[k] + 1) { k++; run.push(gids[k]); }
-        wparts.push(run[0] + ' [' + run.map(function (g) { return (Math.round(AR.adv1000(g) * 100) / 100); }).join(' ') + ']');
+        wparts.push(run[0] + ' [' + run.map(function (g) { return (Math.round(F.adv1000(g) * 100) / 100); }).join(' ') + ']');
         k++;
       }
-      var k1000 = 1000 / AR.unitsPerEm;
-      var fb = AR.bbox.map(function (v) { return Math.round(v * k1000); });
-      objs[arIds.file] = null; /* rempli plus bas (flux binaire) */
-      objs[arIds.desc] = enc('<< /Type /FontDescriptor /FontName /NotoSansArabic /Flags 4 /FontBBox [' + fb.join(' ') + '] ' +
-        '/ItalicAngle 0 /Ascent ' + Math.round(AR.asc * k1000) + ' /Descent ' + Math.round(AR.desc * k1000) +
-        ' /CapHeight ' + Math.round((AR.capHeight || AR.asc) * k1000) + ' /StemV 80 /FontFile2 ' + arIds.file + ' 0 R >>');
-      objs[arIds.cid] = enc('<< /Type /Font /Subtype /CIDFontType2 /BaseFont /NotoSansArabic ' +
+      var k1000 = 1000 / F.unitsPerEm;
+      var fb = F.bbox.map(function (v) { return Math.round(v * k1000); });
+      objs[ids.file] = null; /* flux binaire rempli plus bas */
+      objs[ids.desc] = enc('<< /Type /FontDescriptor /FontName /' + baseName + ' /Flags 4 /FontBBox [' + fb.join(' ') + '] ' +
+        '/ItalicAngle 0 /Ascent ' + Math.round(F.asc * k1000) + ' /Descent ' + Math.round(F.desc * k1000) +
+        ' /CapHeight ' + Math.round((F.capHeight || F.asc) * k1000) + ' /StemV 80 /FontFile2 ' + ids.file + ' 0 R >>');
+      objs[ids.cid] = enc('<< /Type /Font /Subtype /CIDFontType2 /BaseFont /' + baseName + ' ' +
         '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> ' +
-        '/FontDescriptor ' + arIds.desc + ' 0 R /DW 1000 /W [' + wparts.join(' ') + '] >>');
-      objs[arIds.type0] = enc('<< /Type /Font /Subtype /Type0 /BaseFont /NotoSansArabic /Encoding /Identity-H /DescendantFonts [' + arIds.cid + ' 0 R] >>');
+        '/FontDescriptor ' + ids.desc + ' 0 R /DW 1000 /W [' + wparts.join(' ') + '] >>');
+      objs[ids.type0] = enc('<< /Type /Font /Subtype /Type0 /BaseFont /' + baseName + ' /Encoding /Identity-H /DescendantFonts [' + ids.cid + ' 0 R] >>');
     }
+    if (arIds) emitArabicFont(AR, arIds, this.arGids, 'NotoSansArabic');
+    if (arIdsB) emitArabicFont(ARB, arIdsB, this.arGidsB, 'NotoSansArabicSemiBold');
 
     for (i = 0; i < this.pages.length; i++) {
       var ops = this.pages[i].ops.slice();
@@ -448,7 +460,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
       emit(enc(id + ' 0 obj\n'));
       if (objs[id] == null) {
         /* flux de la police */
-        var fontBytes = AR.bytes;
+        var fontBytes = (arIdsB && id === arIdsB.file) ? ARB.bytes : AR.bytes;
         emit(enc('<< /Length ' + fontBytes.length + ' /Length1 ' + fontBytes.length + ' >>\nstream\n'));
         emit(fontBytes);
         emit(enc('\nendstream'));
@@ -478,7 +490,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     var m = 42, right = A4.w - m, y = A4.h - 46;
     var co = d.company || {};
     /* interligne : une ligne arabe a besoin de plus d'air (hampe + descendantes) */
-    function step(txt, base) { return base + (hasAr(txt) ? 5 : 0); }
+    function step(txt, base) { return base + (hasAr(txt) ? 6 : 0); }
 
     /* en-tête société */
     doc.text(clip(co.name || '', 15, 250), m, y, 15, true);
@@ -510,15 +522,20 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
 
     /* client */
     var cl = d.client || {};
-    doc.text(clip(L.client || 'Client', 8, 200), m, y, 8);
-    y -= 13;
-    doc.text(clip(cl.company || cl.name || '', 10.5, 260), m, y, 10.5, true);
-    if (cl.company && cl.name) { y -= step(cl.company, 12); doc.text(clip(cl.name, 9, 260), m, y, 9); }
-    [cl.address || cl.billing, cl.city, cl.phone, cl.email].forEach(function (s) {
-      if (!s) return;
-      y -= step(s, 11); doc.text(clip(s, 9, 260), m, y, 9);
+    var clLines = [];
+    if (cl.company || cl.name) clLines.push({ t: cl.company || cl.name, sz: 10.5, bold: true });
+    if (cl.company && cl.name) clLines.push({ t: cl.name, sz: 9.5 });
+    [cl.address || cl.billing, cl.city, cl.phone, cl.email].forEach(function (v) {
+      if (v) clLines.push({ t: v, sz: 9 });
     });
-    if (d.project) { y -= step(d.project, 13); doc.text(clip((L.project || 'Projet') + ' : ' + d.project, 9, 400), m, y, 9); }
+    var prevTxt = L.client || 'Client';
+    doc.text(clip(prevTxt, 8, 200), m, y, 8);
+    clLines.forEach(function (ln) {
+      y -= step(prevTxt, 12);
+      doc.text(clip(ln.t, ln.sz, 260), m, y, ln.sz, ln.bold);
+      prevTxt = ln.t;
+    });
+    if (d.project) { y -= step(prevTxt, 13); doc.text(clip((L.project || 'Projet') + ' : ' + d.project, 9, 400), m, y, 9); prevTxt = d.project; }
 
     /* tableau */
     y -= 22;
@@ -599,26 +616,41 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
   }
 
   /* charge la police arabe (une seule fois) ; renvoie une promesse */
-  function loadArabic(url) {
-    if (AR) return Promise.resolve(true);
+  function loadArabic(url, urlBold) {
+    if (AR && (!urlBold || ARB)) return Promise.resolve(true);
     if (typeof fetch !== 'function') return Promise.resolve(false);
     return fetch(url, { cache: 'force-cache' }).then(function (r) {
       if (!r.ok) throw new Error('font ' + r.status);
       return r.arrayBuffer();
     }).then(function (buf) {
       AR = parseTTF(buf);
+      var chain = Promise.resolve(true);
       try {
         /* document.fonts.check() renvoie true pour une famille inconnue : on enregistre sans condition */
         if (typeof FontFace === 'function' && document.fonts && !AR_FF) {
           AR_FF = new FontFace('DPArabic', buf);
           document.fonts.add(AR_FF);
-          return AR_FF.load().then(function () { return true; }, function () { return true; });
+          chain = AR_FF.load().then(function () { return true; }, function () { return true; });
         }
       } catch (e) {}
-      return true;
+      if (!urlBold || typeof fetch !== 'function') return chain;
+      return chain.then(function () {
+        return fetch(urlBold, { cache: 'force-cache' }).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (bb) {
+          if (!bb) return true;
+          ARB = parseTTF(bb);
+          try {
+            if (typeof FontFace === 'function' && document.fonts && !ARB_FF) {
+              ARB_FF = new FontFace('DPArabicB', bb);
+              document.fonts.add(ARB_FF);
+              return ARB_FF.load().then(function () { return true; }, function () { return true; });
+            }
+          } catch (e) {}
+          return true;
+        }, function () { return true; });
+      });
     }).catch(function () { return false; });
   }
-  function setArabic(buf) { AR = parseTTF(buf); return !!AR; }
+  function setArabic(buf, bufBold) { AR = parseTTF(buf); if (bufBold) ARB = parseTTF(bufBold); return !!AR; }
   function hasArabic() { return !!AR; }
 
   root.DP_PDF = { quotePdf: quotePdf, money: money, tw: tw, wrap: wrap, loadArabic: loadArabic, setArabic: setArabic, hasArabic: hasArabic, shapeAr: shapeAr };
