@@ -2086,7 +2086,7 @@
   }
   ACT.pdfDownload = function (b) {
     var q = quote(b.getAttribute('data-id')); if (!q) return;
-    if (!root.DP_PDF) { toast(t('toast.badBackup') || 'PDF'); return; }
+    if (!window.DP_PDF) { toast(t('toast.badBackup') || 'PDF'); return; }
     var lg = (q.lang || lang()) === 'en' ? 'en' : 'fr';
     var co = S.company || {}, cu = customer(q.customerId) || {}, x = C.quoteTotals(q);
     var sections = (q.sections || []).map(function (s) {
@@ -2424,5 +2424,4 @@
     if (m) setTimeout(function () { ACT.pdf({ getAttribute: function () { return decodeURIComponent(m[1]); } }); }, 80);
   } catch (e) {}
 })();
-
 
