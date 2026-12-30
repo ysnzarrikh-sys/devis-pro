@@ -28,6 +28,7 @@
         var c = String(q.createdAt || q.created || '').slice(0, 10);
         q.date = /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : today;
       }
+      if (!q.status) q.status = 'draft';
       if (!q.validUntil) {
         var vd = Number((st.company && st.company.validityDays) || 30);
         var p = String(q.date).split('-');
