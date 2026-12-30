@@ -406,6 +406,83 @@
       '<div class="small muted" style="margin-top:6px">' + esc(t('demo.note')) + '</div></div>';
   }
   /* a sample must never leave the device: no backup, no sync */
+  /* ---------- conflits de synchronisation : on ne perd jamais une version ---------- */
+  function cl(k) {
+    var L = lang();
+    var D = {
+      fr: {
+        title: 'Ce devis a été modifié sur un autre appareil',
+        body: 'Deux versions existent. Choisissez celle à garder : l\'autre sera conservée comme copie séparée, clairement étiquetée.',
+        mine: 'Cet appareil', other: 'Autre appareil', keep: 'Garder celle-ci',
+        client: 'Client', total: 'Total', date: 'Date', close: 'Plus tard'
+      },
+      en: {
+        title: 'This quote was changed on another device',
+        body: 'Two versions exist. Pick the one to keep: the other is saved as a separate, clearly labelled copy.',
+        mine: 'This device', other: 'Other device', keep: 'Keep this one',
+        client: 'Client', total: 'Total', date: 'Date', close: 'Later'
+      },
+      ar: {
+        title: 'هاد الـdevis تبدل فجهاز آخر',
+        body: 'كاينين جوج نسخ. ختار اللي بغيتي تحتفظ بيها: الأخرى كتتحفظ كنسخة منفصلة ومكتوب عليها.',
+        mine: 'هاد الجهاز', other: 'جهاز آخر', keep: 'احتفظ بهادي',
+        client: 'الكليان', total: 'المجموع', date: 'التاريخ', close: 'من بعد'
+      }
+    };
+    return (D[L] || D.fr)[k] || k;
+  }
+  function conflictLine(rec) {
+    var cu = customer(rec.customerId) || {};
+    var tot = '';
+    try { tot = money(C.quoteTotals(rec).totalInclTax); } catch (e) { tot = ''; }
+    return '<div style="font-size:13px;line-height:1.5">' +
+      '<b>' + esc(rec.number || '') + '</b><br>' +
+      esc(rec.title || '') + '<br>' +
+      esc(cu.company || cu.name || '') + '<br>' +
+      (tot ? tot + ' · ' : '') + esc(frDate(rec.date || '')) + '</div>';
+  }
+  function conflictOverlay() {
+    var list = S.conflicts || [];
+    var old = document.getElementById('dpConflict');
+    if (old) old.remove();
+    if (!list.length) return;
+    var c = list[0];
+    var wrap = document.createElement('div');
+    wrap.id = 'dpConflict';
+    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+    var box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:16px;max-width:520px;width:100%;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.25);max-height:92vh;overflow:auto';
+    box.innerHTML =
+      '<div style="font-weight:700;font-size:15px;margin-bottom:6px">⚠️ ' + esc(cl('title')) + '</div>' +
+      '<div style="font-size:12.5px;color:#475569;margin-bottom:12px">' + esc(cl('body')) + '</div>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
+        '<div style="flex:1;min-width:200px;border:1px solid #e2e8f0;border-radius:12px;padding:10px">' +
+          '<div style="font-size:11px;color:#64748b;margin-bottom:6px">' + esc(cl('mine')) + '</div>' +
+          conflictLine(c.local) +
+          '<button class="btn" data-act="conflictKeep" data-id="' + esc(c.id) + '" data-keep="local" style="margin-top:10px;width:100%">' + esc(cl('keep')) + '</button>' +
+        '</div>' +
+        '<div style="flex:1;min-width:200px;border:1px solid #e2e8f0;border-radius:12px;padding:10px">' +
+          '<div style="font-size:11px;color:#64748b;margin-bottom:6px">' + esc(cl('other')) + '</div>' +
+          conflictLine(c.remote) +
+          '<button class="btn ghost" data-act="conflictKeep" data-id="' + esc(c.id) + '" data-keep="remote" style="margin-top:10px;width:100%">' + esc(cl('keep')) + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<button class="btn ghost" data-act="conflictLater" style="margin-top:12px;width:100%">' + esc(cl('close')) + '</button>';
+    wrap.appendChild(box);
+    document.body.appendChild(wrap);
+  }
+  ACT.conflictKeep = function (b) {
+    var id = b.getAttribute('data-id'), keep = b.getAttribute('data-keep');
+    if (!window.DPSync || !DPSync.resolveConflict) return;
+    S = DPSync.resolveConflict(S, id, keep);
+    save();
+    conflictOverlay();
+  };
+  ACT.conflictLater = function () {
+    var el = document.getElementById('dpConflict');
+    if (el) el.remove();
+  };
+
   function syncState() {
     var c = JSON.parse(JSON.stringify(S));
     ['customers', 'quotes', 'invoices'].forEach(function (k) {
@@ -2446,8 +2523,10 @@
       var el = document.activeElement;
       var typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || '');
       if (changed && !typing) route();
+      try { conflictOverlay(); } catch (e) {}
     });
     if (window.DPSync.signedIn() && S.account) window.DPSync.boot(S);
+    setTimeout(function () { try { conflictOverlay(); } catch (e) {} }, 900);
   }
 
   /* ?doc=<id> ouvre directement le document (impression / lien local) */
