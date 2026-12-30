@@ -1725,12 +1725,22 @@
         return { id: sec.id, title: sec.title, items: items };
       }).filter(function (sec) { return sec.items.length; });
     }
+    copy.depositPct = 0; /* la facture facture le total, pas un acompte du devis */
     invoices().unshift(copy);
+    q.status = 'invoiced'; q.invoiceId = copy.id;
     save();
     return copy;
   }
   ACT.newInvoice = function (b) {
     var q = quote(b.getAttribute('data-id')); if (!q) return;
+    var ex = invoices().filter(function (v) { return v.quoteId === q.id; })[0];
+    if (ex) {
+      var L = lang();
+      var msg = L === 'ar' ? 'هاد الديڤي عندو فاتورة ' + ex.number + '. واش بغيت تصنع فاتورة أخرى؟'
+        : L === 'en' ? 'This quote already has invoice ' + ex.number + '. Create another one?'
+        : 'Ce devis a déjà la facture ' + ex.number + '. En créer une autre ?';
+      if (!confirm(msg)) return;
+    }
     invoiceSheet(q);
   };
   function invoiceSheet(q) {
@@ -1863,7 +1873,13 @@
   };
   ACT.delInvoice = function (b) {
     if (!confirm(t('common.confirmDelete'))) return;
+    var v = invoice(b.getAttribute('data-id'));
     S.invoices = invoices().filter(function (x) { return x.id !== b.getAttribute('data-id'); });
+    if (v && v.quoteId) {
+      var still = invoices().filter(function (x) { return x.quoteId === v.quoteId; })[0];
+      var src = quote(v.quoteId);
+      if (src && !still) { src.status = 'accepted'; src.invoiceId = null; }
+    }
     save(); toast(t('toast.deleted')); go('#/invoices');
   };
 
@@ -2544,4 +2560,3 @@
     if (m) setTimeout(function () { ACT.pdf({ getAttribute: function () { return decodeURIComponent(m[1]); } }); }, 80);
   } catch (e) {}
 })();
-
