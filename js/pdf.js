@@ -1,5 +1,6 @@
-/* DEVIS PRO — génération PDF sans dépendance (fr / en, WinAnsi).
-   Arabe : on garde l'impression du navigateur, un PDF arabe demanderait une police intégrée. */
+/* DEVIS PRO — génération PDF sans dépendance.
+   fr / en : Helvetica WinAnsi. Arabe : police Noto Sans Arabic intégrée (Type0 / Identity-H)
+   + façonnage (formes contextuelles + ligatures lam-alef) fait ici, sans HarfBuzz. */
 (function (root) {
   'use strict';
 
@@ -17,7 +18,174 @@
     W[' '] = 278; W['.'] = 278; W[','] = 278; W['-'] = 333; W['/'] = 278; W['%'] = 889; W['€'] = 556;
     W['é'] = 556; W['è'] = 556; W['ê'] = 556; W['à'] = 556; W['ç'] = 500; W['ù'] = 556; W['ô'] = 556; W['î'] = 222;
   })();
-  function tw(s, size) { var t = 0, i, c; for (i = 0; i < s.length; i++) { c = W[s.charAt(i)]; t += (c == null ? 556 : c); } return t * size / 1000; }
+
+  /* ---------- arabe : table de façonnage (Unicode ArabicShaping + Presentation Forms-B) ---------- */
+var AR_FORMS={32:['U',65150,0,0,0],1600:['C',0,0,0,65151],1569:['U',65152,0,0,0],1570:['R',65153,65154,0,0],1571:['R',65155,65156,0,0],1572:['R',65157,65158,0,0],1573:['R',65159,65160,0,0],1574:['D',65161,65162,65163,65164],1575:['R',65165,65166,0,0],1576:['D',65167,65168,65169,65170],1577:['R',65171,65172,0,0],1578:['D',65173,65174,65175,65176],1579:['D',65177,65178,65179,65180],1580:['D',65181,65182,65183,65184],1581:['D',65185,65186,65187,65188],1582:['D',65189,65190,65191,65192],1583:['R',65193,65194,0,0],1584:['R',65195,65196,0,0],1585:['R',65197,65198,0,0],1586:['R',65199,65200,0,0],1587:['D',65201,65202,65203,65204],1588:['D',65205,65206,65207,65208],1589:['D',65209,65210,65211,65212],1590:['D',65213,65214,65215,65216],1591:['D',65217,65218,65219,65220],1592:['D',65221,65222,65223,65224],1593:['D',65225,65226,65227,65228],1594:['D',65229,65230,65231,65232],1601:['D',65233,65234,65235,65236],1602:['D',65237,65238,65239,65240],1603:['D',65241,65242,65243,65244],1604:['D',65275,65276,65247,65248],1605:['D',65249,65250,65251,65252],1606:['D',65253,65254,65255,65256],1607:['D',65257,65258,65259,65260],1608:['R',65261,65262,0,0],1609:['D',65263,65264,0,0],1610:['D',65265,65266,65267,65268],};
+var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
+
+
+  var AR = null; /* police chargée : { cmap, width, unitsPerEm, ... } */
+
+  function isAr(cp) {
+    return (cp >= 0x600 && cp <= 0x6FF) || (cp >= 0x750 && cp <= 0x77F) ||
+      (cp >= 0x8A0 && cp <= 0x8FF) || (cp >= 0xFB50 && cp <= 0xFDFF) || (cp >= 0xFE70 && cp <= 0xFEFF);
+  }
+  function isDiacritic(cp) {
+    return (cp >= 0x064B && cp <= 0x065F) || cp === 0x0670 || (cp >= 0x06D6 && cp <= 0x06ED) || cp === 0x0640;
+  }
+  function hasAr(s) {
+    s = String(s == null ? '' : s);
+    for (var i = 0; i < s.length; i++) if (isAr(s.charCodeAt(i))) return true;
+    return false;
+  }
+  function joinType(cp) {
+    if (cp === 0x200D) return 'C';            /* ZWJ : joint vers l'avant */
+    if (cp === 0x200C) return 'U';            /* ZWNJ : coupe */
+    var e = (cp >= 0x600 && cp <= 0x8FF) ? AR_FORMS[cp] : null;
+    return e ? e[0] : 'U';
+  }
+  /* façonnage d'un run arabe (ordre logique) -> codepoints en ordre visuel */
+  function shapeAr(str) {
+    var cps = [], i;
+    for (i = 0; i < str.length; i++) cps.push(str.charCodeAt(i));
+    /* 1. ligatures lam-alef */
+    var items = [];
+    for (i = 0; i < cps.length; i++) {
+      var c = cps[i];
+      if (c === 0x644 && i + 1 < cps.length && AR_LAM_ALEF[cps[i + 1]]) {
+        items.push({ cp: AR_LAM_ALEF[cps[i + 1]], lig: true });
+        i++;
+      } else if (c === 0x200D || c === 0x200C) {
+        items.push({ cp: 0, skip: true });
+      } else {
+        items.push({ cp: c });
+      }
+    }
+    /* 2. formes contextuelles — calculées sur les codepoints de base, avant toute mutation */
+    var letters = items.filter(function (it) { return !it.skip && !isDiacritic(it.cp); });
+    var types = letters.map(function (it) { return it.lig ? 'L' : joinType(it.cp); });
+    for (i = 0; i < letters.length; i++) {
+      var it = letters[i];
+      var pt = i > 0 ? types[i - 1] : null;
+      var nt = i < letters.length - 1 ? types[i + 1] : null;
+      var prevJoins = (pt === 'D' || pt === 'C');
+      var nextJoins = (nt === 'D' || nt === 'R' || nt === 'C' || nt === 'L');
+      if (it.lig) {
+        /* lam-alef : forme finale si le lam se joint à la lettre précédente */
+        it.cp = prevJoins ? it.cp : it.cp - 1;
+        continue;
+      }
+      var e = (it.cp >= 0x600 && it.cp <= 0x8FF) ? AR_FORMS[it.cp] : null;
+      if (!e) continue;
+      var t = e[0];
+      var canPrev = prevJoins && (t === 'D' || t === 'R' || t === 'C');
+      var canNext = nextJoins && (t === 'D' || t === 'C');
+      var fi = canPrev && canNext ? 3 : canPrev ? 1 : canNext ? 2 : 0;
+      var f = e[1 + fi];
+      if (f) it.cp = f;
+    }
+    /* 3. ordre visuel : on inverse, en gardant chaque base suivie de ses diacritiques */
+    var clusters = [], cur = null;
+    for (i = 0; i < items.length; i++) {
+      var it2 = items[i];
+      if (it2.skip) continue;
+      if (isDiacritic(it2.cp) && cur) { cur.marks.push(it2.cp); continue; }
+      cur = { base: it2.cp, marks: [] };
+      clusters.push(cur);
+    }
+    clusters.reverse();
+    var out = [];
+    for (i = 0; i < clusters.length; i++) {
+      out.push(clusters[i].base);
+      for (var k = 0; k < clusters[i].marks.length; k++) out.push(clusters[i].marks[k]);
+    }
+    return out;
+  }
+
+  /* ---------- lecture d'une police TrueType ---------- */
+  function parseTTF(buf) {
+    var d = new DataView(buf), u8 = new Uint8Array(buf);
+    var num = d.getUint16(4), tabs = {}, i;
+    for (i = 0; i < num; i++) {
+      var o = 12 + 16 * i;
+      var tag = String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]);
+      tabs[tag] = { o: d.getUint32(o + 8), l: d.getUint32(o + 12) };
+    }
+    var head = tabs['head'].o, hhea = tabs['hhea'].o, maxp = tabs['maxp'].o, hmtx = tabs['hmtx'].o;
+    var unitsPerEm = d.getUint16(head + 18);
+    var bbox = [d.getInt16(head + 36), d.getInt16(head + 38), d.getInt16(head + 40), d.getInt16(head + 42)];
+    var numH = d.getUint16(hhea + 34);
+    var ascent = d.getInt16(hhea + 4), descent = d.getInt16(hhea + 6);
+    var numGlyphs = d.getUint16(maxp + 4);
+    var capHeight = 0, os2 = tabs['OS/2'];
+    if (os2) { capHeight = d.getInt16(os2.o + 88) || 0; }
+    /* cmap : on prend la sous-table Unicode (3,1) format 4, sinon (3,10) format 12 */
+    var co = tabs['cmap'].o, nsub = d.getUint16(co + 2), best = null, bestFmt = 0;
+    for (i = 0; i < nsub; i++) {
+      var pid = d.getUint16(co + 4 + 8 * i), eid = d.getUint16(co + 6 + 8 * i), off = d.getUint32(co + 8 + 8 * i);
+      var fmt = d.getUint16(co + off);
+      if ((pid === 3 && (eid === 1 || eid === 10)) || (pid === 0)) {
+        if (fmt === 12 && bestFmt < 12) { best = co + off; bestFmt = 12; }
+        else if (fmt === 4 && !best) { best = co + off; bestFmt = 4; }
+      }
+    }
+    var cmap = {};
+    if (best) {
+      if (bestFmt === 4) {
+        var segX2 = d.getUint16(best + 6), seg = segX2 / 2;
+        var endO = best + 14, startO = endO + segX2 + 2, deltaO = startO + segX2, rangeO = deltaO + segX2;
+        for (i = 0; i < seg; i++) {
+          var end = d.getUint16(endO + 2 * i), start = d.getUint16(startO + 2 * i);
+          var delta = d.getInt16(deltaO + 2 * i), ro = d.getUint16(rangeO + 2 * i);
+          if (start === 0xFFFF) continue;
+          for (var c = start; c <= end; c++) {
+            var g;
+            if (ro === 0) g = (c + delta) & 0xFFFF;
+            else {
+              var gi = rangeO + 2 * i + ro + 2 * (c - start);
+              g = d.getUint16(gi);
+              if (g) g = (g + delta) & 0xFFFF;
+            }
+            if (g) cmap[c] = g;
+          }
+        }
+      } else {
+        var nGroups = d.getUint32(best + 12);
+        for (i = 0; i < nGroups; i++) {
+          var go = best + 16 + 12 * i;
+          var s0 = d.getUint32(go), e0 = d.getUint32(go + 4), g0 = d.getUint32(go + 8);
+          for (var cc = s0; cc <= e0; cc++) cmap[cc] = g0 + (cc - s0);
+        }
+      }
+    }
+    return {
+      bytes: u8, unitsPerEm: unitsPerEm, numGlyphs: numGlyphs, cmap: cmap,
+      asc: ascent, desc: descent, bbox: bbox, capHeight: capHeight, numH: numH, hmtx: hmtx, dv: d,
+      gid: function (cp) { return cmap[cp] || 0; },
+      adv: function (g) {
+        if (!g) return 0;
+        var k = g < this.numH ? g : this.numH - 1;
+        return d.getUint16(this.hmtx + 4 * k);
+      },
+      adv1000: function (g) { return this.adv(g) * 1000 / this.unitsPerEm; }
+    };
+  }
+
+  /* ---------- largeur d'un texte ---------- */
+  function tw(s, size) {
+    s = String(s == null ? '' : s);
+    if (hasAr(s) && AR) {
+      var t = 0, i, cp;
+      for (i = 0; i < s.length; i++) {
+        cp = s.charCodeAt(i);
+        t += isAr(cp) ? AR.adv1000(AR.gid(cp)) : (W[s.charAt(i)] == null ? 556 : W[s.charAt(i)]);
+      }
+      return t * size / 1000;
+    }
+    var t2 = 0, c;
+    for (var j = 0; j < s.length; j++) { c = W[s.charAt(j)]; t2 += (c == null ? 556 : c); }
+    return t2 * size / 1000;
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -48,14 +216,157 @@
     return lines;
   }
 
+  /* ---------- segments bidi (arabe / latin) ---------- */
+  function segments(s) {
+    var out = [], i, cp, cls, cur = null;
+    function kind(c) {
+      if (isAr(c)) return 'ar';
+      if ((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) ||
+        (c >= 0xC0 && c <= 0x24F) || c === 0x20) return 'ltr';
+      return 'n';
+    }
+    for (i = 0; i < s.length; i++) {
+      cp = s.charCodeAt(i);
+      cls = kind(cp);
+      if (cls === 'n') cls = cur ? cur.k : 'ltr';
+      if (cur && cur.k === cls) cur.t += s.charAt(i);
+      else { cur = { k: cls, t: s.charAt(i) }; out.push(cur); }
+    }
+    /* premier caractère fort */
+    var rtl = false;
+    for (i = 0; i < out.length; i++) if (out[i].k === 'ar') { rtl = true; break; } else if (out[i].k === 'ltr') break;
+    if (rtl) out.reverse();
+    var res = [];
+    for (i = 0; i < out.length; i++) {
+      if (out[i].k === 'ar') res.push({ f: 'F3', t: out[i].t, cps: shapeAr(out[i].t) });
+      else {
+        var cps = [];
+        for (var j = 0; j < out[i].t.length; j++) cps.push(out[i].t.charCodeAt(j));
+        res.push({ f: 'F1', cps: cps });
+      }
+    }
+    return res;
+  }
+
+  /* clusters logiques (base + diacritiques, ou ligature lam-alef) avec leur forme contextuelle */
+  function arClusters(str) {
+    var cps = [], i;
+    for (i = 0; i < str.length; i++) cps.push(str.charCodeAt(i));
+    var items = [];
+    for (i = 0; i < cps.length; i++) {
+      var c = cps[i];
+      if (c === 0x644 && i + 1 < cps.length && AR_LAM_ALEF[cps[i + 1]]) {
+        items.push({ i0: i, i1: i + 1, cp: AR_LAM_ALEF[cps[i + 1]], lig: true });
+        i++;
+      } else if (c === 0x200D || c === 0x200C) {
+        items.push({ i0: i, i1: i, cp: 0, skip: true });
+      } else {
+        items.push({ i0: i, i1: i, cp: c });
+      }
+    }
+    var letters = items.filter(function (it) { return !it.skip && !isDiacritic(it.cp); });
+    var types = letters.map(function (it) { return it.lig ? 'L' : joinType(it.cp); });
+    for (i = 0; i < letters.length; i++) {
+      var it = letters[i];
+      var pt = i > 0 ? types[i - 1] : null;
+      var nt = i < letters.length - 1 ? types[i + 1] : null;
+      var prevJoins = (pt === 'D' || pt === 'C');
+      var nextJoins = (nt === 'D' || nt === 'R' || nt === 'C' || nt === 'L');
+      if (it.lig) { it.cp = prevJoins ? it.cp : it.cp - 1; continue; }
+      var e = (it.cp >= 0x600 && it.cp <= 0x8FF) ? AR_FORMS[it.cp] : null;
+      if (!e) continue;
+      var t = e[0];
+      var canPrev = prevJoins && (t === 'D' || t === 'R' || t === 'C');
+      var canNext = nextJoins && (t === 'D' || t === 'C');
+      var fi = canPrev && canNext ? 3 : canPrev ? 1 : canNext ? 2 : 0;
+      var f = e[1 + fi];
+      if (f) it.cp = f;
+    }
+    return items.filter(function (it) { return !it.skip; });
+  }
+
+  /* positions réelles des caractères d'un run, mesurées par le navigateur (façonnage natif) */
+  var M_SPAN = null;
+  function measureChars(str, size) {
+    if (typeof document === 'undefined' || !document.body || !document.createRange) return null;
+    if (!M_SPAN) {
+      M_SPAN = document.createElement('span');
+      M_SPAN.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden;white-space:pre;';
+      document.body.appendChild(M_SPAN);
+    }
+    var sp = M_SPAN;
+    sp.style.font = size + 'px DPArabic';
+    sp.style.direction = 'rtl';
+    sp.textContent = str;
+    var node = sp.firstChild;
+    if (!node) return null;
+    var range = document.createRange(), out = [], i, r;
+    for (i = 0; i < str.length; i++) {
+      range.setStart(node, i); range.setEnd(node, i + 1);
+      r = range.getBoundingClientRect();
+      out.push({ x: r.left, w: r.width });
+    }
+    return out;
+  }
+
   /* ---- construction du document ---- */
-  function Doc() { this.pages = []; this.cur = null; }
+  function Doc() { this.pages = []; this.cur = null; this.arGids = {}; this.foot = null; }
   Doc.prototype.newPage = function () {
     this.cur = { ops: [], y: 0 };
     this.pages.push(this.cur);
     this.cur.y = A4.h - 46;
   };
   Doc.prototype.text = function (s, x, y, size, bold) {
+    s = String(s == null ? '' : s);
+    if (hasAr(s) && AR) {
+      var segs = segments(s), cx = x, i, j, hexs;
+      for (i = 0; i < segs.length; i++) {
+        var seg = segs[i];
+        if (!seg.cps.length) continue;
+        if (seg.f === 'F3') {
+          var clusters = arClusters(seg.t);
+          var meas = measureChars(seg.t, size);
+          var op, k, gid;
+          var tr = bold ? '2 Tr 0.35 w ' : '0 Tr ';
+          if (meas && clusters.length) {
+            /* bornes visuelles du run */
+            var minL = Infinity, maxR = -Infinity;
+            for (k = 0; k < clusters.length; k++) {
+              var cl = clusters[k];
+              for (j = cl.i0; j <= cl.i1 && j < meas.length; j++) {
+                if (meas[j].x < minL) minL = meas[j].x;
+                if (meas[j].x + meas[j].w > maxR) maxR = meas[j].x + meas[j].w;
+              }
+            }
+            for (k = 0; k < clusters.length; k++) {
+              var c2 = clusters[k];
+              gid = AR.gid(c2.cp);
+              this.arGids[gid] = 1;
+              var px = cx + (meas[c2.i0].x - minL);
+              this.cur.ops.push('BT /F3 ' + size + ' Tf ' + tr + '1 0 0 1 ' + px.toFixed(2) + ' ' + y.toFixed(2) + ' Tm <' + ('0000' + gid.toString(16)).slice(-4) + '> Tj ET');
+            }
+            cx += (maxR - minL);
+          } else {
+            /* repli (node) : avances de la police */
+            hexs = '';
+            for (j = 0; j < seg.cps.length; j++) {
+              gid = AR.gid(seg.cps[j]);
+              this.arGids[gid] = 1;
+              hexs += ('0000' + gid.toString(16)).slice(-4);
+              cx += AR.adv1000(gid) * size / 1000;
+            }
+            this.cur.ops.push('BT /F3 ' + size + ' Tf ' + tr + x.toFixed(2) + ' ' + y.toFixed(2) + ' Td <' + hexs + '> Tj ET');
+            x = cx;
+          }
+        } else {
+          var str = '';
+          for (j = 0; j < seg.cps.length; j++) str += String.fromCharCode(seg.cps[j]);
+          this.cur.ops.push('BT /F1 ' + size + ' Tf 0 Tr ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' Td (' + esc(str) + ') Tj ET');
+          x += tw(str, size);
+        }
+      }
+      return;
+    }
     this.cur.ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' Td (' + esc(s) + ') Tj ET');
   };
   Doc.prototype.textRight = function (s, xRight, y, size, bold) {
@@ -69,48 +380,90 @@
   };
 
   Doc.prototype.build = function () {
-    var out = [], offsets = [], objCount = 0;
-    function push(s) { out.push(s); }
-    push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
-    var objects = [];
-    var pageIds = [], contentIds = [];
-    var pagesId = 3 + this.pages.length * 2; /* calculé après */
-    /* ids : 1 catalogue, 2 pages, 3.. fonts, puis paires (page, contenu) */
-    var font1 = 3, font2 = 4;
-    var first = 5;
-    for (var i = 0; i < this.pages.length; i++) { pageIds.push(first + i * 2); contentIds.push(first + i * 2 + 1); }
-    var kids = pageIds.map(function (id) { return id + ' 0 R'; }).join(' ');
+    var self = this;
+    function enc(s) {
+      var b = new Uint8Array(s.length), i;
+      for (i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xFF;
+      return b;
+    }
+    var objs = {}, next = 1;
+    var catId = next++, pagesId = next++, f1 = next++, f2 = next++;
+    var arIds = null;
+    if (AR && Object.keys(this.arGids).length) {
+      arIds = { file: next++, desc: next++, cid: next++, type0: next++ };
+    }
+    var pageIds = [], contentIds = [], i;
+    for (i = 0; i < this.pages.length; i++) { pageIds.push(next++); contentIds.push(next++); }
+    var fontRes = '/F1 ' + f1 + ' 0 R /F2 ' + f2 + ' 0 R' + (arIds ? ' /F3 ' + arIds.type0 + ' 0 R' : '');
 
-    objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-    objects[2] = '<< /Type /Pages /Count ' + this.pages.length + ' /Kids [' + kids + '] >>';
-    objects[font1] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-    objects[font2] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-    for (i = 0; i < this.pages.length; i++) {
-      var stream = this.pages[i].ops.join('\n');
-      objects[pageIds[i]] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + A4.w + ' ' + A4.h + '] /Resources << /Font << /F1 ' + font1 + ' 0 R /F2 ' + font2 + ' 0 R >> >> /Contents ' + contentIds[i] + ' 0 R >>';
-      objects[contentIds[i]] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream';
+    objs[catId] = enc('<< /Type /Catalog /Pages ' + pagesId + ' 0 R >>');
+    objs[pagesId] = enc('<< /Type /Pages /Count ' + this.pages.length + ' /Kids [' + pageIds.map(function (id) { return id + ' 0 R'; }).join(' ') + '] >>');
+    objs[f1] = enc('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    objs[f2] = enc('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+
+    if (arIds) {
+      /* largeurs des glyphes utilisés */
+      var gids = Object.keys(this.arGids).map(Number).sort(function (a, b) { return a - b; });
+      var wparts = [], k = 0;
+      while (k < gids.length) {
+        var start = gids[k], run = [start];
+        while (k + 1 < gids.length && gids[k + 1] === gids[k] + 1) { k++; run.push(gids[k]); }
+        wparts.push(run[0] + ' [' + run.map(function (g) { return (Math.round(AR.adv1000(g) * 100) / 100); }).join(' ') + ']');
+        k++;
+      }
+      var k1000 = 1000 / AR.unitsPerEm;
+      var fb = AR.bbox.map(function (v) { return Math.round(v * k1000); });
+      objs[arIds.file] = null; /* rempli plus bas (flux binaire) */
+      objs[arIds.desc] = enc('<< /Type /FontDescriptor /FontName /NotoSansArabic /Flags 4 /FontBBox [' + fb.join(' ') + '] ' +
+        '/ItalicAngle 0 /Ascent ' + Math.round(AR.asc * k1000) + ' /Descent ' + Math.round(AR.desc * k1000) +
+        ' /CapHeight ' + Math.round((AR.capHeight || AR.asc) * k1000) + ' /StemV 80 /FontFile2 ' + arIds.file + ' 0 R >>');
+      objs[arIds.cid] = enc('<< /Type /Font /Subtype /CIDFontType2 /BaseFont /NotoSansArabic ' +
+        '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> ' +
+        '/FontDescriptor ' + arIds.desc + ' 0 R /DW 1000 /W [' + wparts.join(' ') + '] >>');
+      objs[arIds.type0] = enc('<< /Type /Font /Subtype /Type0 /BaseFont /NotoSansArabic /Encoding /Identity-H /DescendantFonts [' + arIds.cid + ' 0 R] >>');
     }
 
-    var maxId = objects.length - 1;
-    for (var id = 1; id <= maxId; id++) { if (objects[id] == null) objects[id] = '<< >>'; }
-    /* écriture réelle */
-    out = ['%PDF-1.4\n'];
-    var pos = out[0].length;
-    for (id = 1; id <= maxId; id++) {
+    for (i = 0; i < this.pages.length; i++) {
+      var ops = this.pages[i].ops.slice();
+      if (this.foot) {
+        var t = typeof this.foot === 'function' ? this.foot(i + 1, this.pages.length) : this.foot;
+        ops = ops.concat(t);
+      }
+      var stream = ops.join('\n');
+      objs[pageIds[i]] = enc('<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + A4.w + ' ' + A4.h +
+        '] /Resources << /Font << ' + fontRes + ' >> >> /Contents ' + contentIds[i] + ' 0 R >>');
+      objs[contentIds[i]] = enc('<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream');
+    }
+
+    /* écriture binaire */
+    var chunks = [], offsets = {}, pos = 0;
+    function emit(bytes) { chunks.push(bytes); pos += bytes.length; }
+    emit(enc('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'));
+    var maxId = next - 1;
+    for (var id = 1; id <= maxId; id++) {
       offsets[id] = pos;
-      var chunk = id + ' 0 obj\n' + objects[id] + '\nendobj\n';
-      out.push(chunk); pos += chunk.length;
+      emit(enc(id + ' 0 obj\n'));
+      if (objs[id] == null) {
+        /* flux de la police */
+        var fontBytes = AR.bytes;
+        emit(enc('<< /Length ' + fontBytes.length + ' /Length1 ' + fontBytes.length + ' >>\nstream\n'));
+        emit(fontBytes);
+        emit(enc('\nendstream'));
+      } else {
+        emit(objs[id]);
+      }
+      emit(enc('\nendobj\n'));
     }
     var xrefPos = pos;
     var xref = 'xref\n0 ' + (maxId + 1) + '\n0000000000 65535 f \n';
-    for (id = 1; id <= maxId; id++) {
-      xref += ('0000000000' + offsets[id]).slice(-10) + ' 00000 n \n';
-    }
-    var trailer = 'trailer\n<< /Size ' + (maxId + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF';
-    var text = out.join('') + xref + trailer;
-    var bytes = new Uint8Array(text.length);
-    for (var k = 0; k < text.length; k++) bytes[k] = text.charCodeAt(k) & 0xFF;
-    return bytes;
+    for (id = 1; id <= maxId; id++) xref += ('0000000000' + offsets[id]).slice(-10) + ' 00000 n \n';
+    var trailer = 'trailer\n<< /Size ' + (maxId + 1) + ' /Root ' + catId + ' 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF';
+    emit(enc(xref + trailer));
+    var total = 0, j;
+    for (j = 0; j < chunks.length; j++) total += chunks[j].length;
+    var out = new Uint8Array(total), off = 0;
+    for (j = 0; j < chunks.length; j++) { out.set(chunks[j], off); off += chunks[j].length; }
+    return out;
   };
 
   /* ---- mise en page d'un devis ---- */
@@ -121,6 +474,8 @@
     doc.newPage();
     var m = 42, right = A4.w - m, y = A4.h - 46;
     var co = d.company || {};
+    /* interligne : une ligne arabe a besoin de plus d'air (hampe + descendantes) */
+    function step(txt, base) { return base + (hasAr(txt) ? 5 : 0); }
 
     /* en-tête société */
     doc.text(clip(co.name || '', 15, 250), m, y, 15, true);
@@ -137,7 +492,7 @@
       var maxW = (right - m) - 175;
       if (sz === 7.5) maxW = right - m;
       doc.text(clip(s, sz, maxW), m, y2, sz);
-      y2 -= 11;
+      y2 -= step(s, 11);
     });
 
     /* bloc document */
@@ -155,12 +510,12 @@
     doc.text(clip(L.client || 'Client', 8, 200), m, y, 8);
     y -= 13;
     doc.text(clip(cl.company || cl.name || '', 10.5, 260), m, y, 10.5, true);
-    if (cl.company && cl.name) { y -= 12; doc.text(clip(cl.name, 9, 260), m, y, 9); }
+    if (cl.company && cl.name) { y -= step(cl.company, 12); doc.text(clip(cl.name, 9, 260), m, y, 9); }
     [cl.address || cl.billing, cl.city, cl.phone, cl.email].forEach(function (s) {
       if (!s) return;
-      y -= 11; doc.text(clip(s, 9, 260), m, y, 9);
+      y -= step(s, 11); doc.text(clip(s, 9, 260), m, y, 9);
     });
-    if (d.project) { y -= 13; doc.text(clip((L.project || 'Projet') + ' : ' + d.project, 9, 400), m, y, 9); }
+    if (d.project) { y -= step(d.project, 13); doc.text(clip((L.project || 'Projet') + ' : ' + d.project, 9, 400), m, y, 9); }
 
     /* tableau */
     y -= 22;
@@ -180,7 +535,7 @@
       if (sec.title) {
         if (y < 110) { doc.newPage(); y = A4.h - 60; header(); }
         doc.text(clip(sec.title, 9.5, 300), m, y, 9.5, true);
-        y -= 14;
+        y -= step(sec.title, 14);
       }
       (sec.items || []).forEach(function (it) {
         if (y < 90) { doc.newPage(); y = A4.h - 60; header(); }
@@ -190,8 +545,8 @@
         doc.text(String(it.unit || ''), cols.unit, y, 9);
         doc.textRight(money(it.unitPrice, cur), cols.pu + 38, y, 9);
         doc.textRight(money(it.total, cur), cols.tot, y, 9);
-        y -= 12;
-        for (var i = 1; i < desc.length; i++) { doc.text(clip(desc[i], 8.5, cols.qty - cols.des - 8), cols.des + 4, y, 8.5); y -= 11; }
+        y -= step(desc[0] || '', 12);
+        for (var i = 1; i < desc.length; i++) { doc.text(clip(desc[i], 8.5, cols.qty - cols.des - 8), cols.des + 4, y, 8.5); y -= step(desc[i], 11); }
       });
     });
     doc.line(m, y + 4, right, y + 4, 0.6);
@@ -223,7 +578,7 @@
       wrap(d.terms, 8, right - m).forEach(function (ln) {
         if (y < 70) { doc.newPage(); y = A4.h - 60; }
         doc.text(clip(ln, 8, right - m), m, y, 8);
-        y -= 10;
+        y -= step(ln, 10);
       });
     }
     /* pied : banque + page */
@@ -240,5 +595,27 @@
     return doc.build();
   }
 
-  root.DP_PDF = { quotePdf: quotePdf, money: money, tw: tw, wrap: wrap };
+  /* charge la police arabe (une seule fois) ; renvoie une promesse */
+  function loadArabic(url) {
+    if (AR) return Promise.resolve(true);
+    if (typeof fetch !== 'function') return Promise.resolve(false);
+    return fetch(url, { cache: 'force-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('font ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      AR = parseTTF(buf);
+      try {
+        if (typeof FontFace === 'function' && document.fonts && !document.fonts.check('12px DPArabic')) {
+          var ff = new FontFace('DPArabic', buf);
+          document.fonts.add(ff);
+          return ff.load().then(function () { return true; }, function () { return true; });
+        }
+      } catch (e) {}
+      return true;
+    }).catch(function () { return false; });
+  }
+  function setArabic(buf) { AR = parseTTF(buf); return !!AR; }
+  function hasArabic() { return !!AR; }
+
+  root.DP_PDF = { quotePdf: quotePdf, money: money, tw: tw, wrap: wrap, loadArabic: loadArabic, setArabic: setArabic, hasArabic: hasArabic, shapeAr: shapeAr };
 })(typeof self !== 'undefined' ? self : this);
