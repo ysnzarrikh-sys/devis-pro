@@ -13,6 +13,17 @@
   var META = 'devispro.syncmeta.v1';
   var COLL = ['customers', 'quotes', 'invoices', 'prices', 'trades', 'templates', 'cats'];
   var DOC_KEY = 'state';
+  var DEV = 'devispro.device.v1';
+
+  /* identité stable de cet appareil : un push venu de moi n'est jamais un conflit */
+  function deviceId() {
+    var d = read(DEV);
+    if (!d || typeof d !== 'string') {
+      d = 'dev-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      write(DEV, d);
+    }
+    return d;
+  }
 
   var st = { status: 'off', at: 0, error: '', busy: false, expired: false };
   var subs = [];
@@ -252,6 +263,8 @@
     var payload = {
       company: state.company || null,
       companyAt: m.at.company || 0,
+      device: deviceId(),
+      deviceAt: Date.now(),
       del: state.del || {}
     };
     COLL.forEach(function (c) { payload[c] = state[c] || []; });
@@ -268,7 +281,7 @@
     } catch (e) { return 'جهاز'; }
   }
 
-  function mergeColl(coll, localItems, localDel, remoteItems, remoteDel, conflicts, baseAll) {
+  function mergeColl(coll, localItems, localDel, remoteItems, remoteDel, conflicts, baseAll, remoteDevice) {
     var base = ((baseAll || {})[coll]) || {};
     var byId = {}, order = [];
     (localItems || []).forEach(function (x) { if (x && x.id) { byId[x.id] = x; order.push(x.id); } });
@@ -278,7 +291,7 @@
       if (!o) { byId[x.id] = x; order.push(x.id); return; }
       /* conflit : les deux côtés ont changé depuis la dernière synchro, et différemment */
       var b = base[x.id], sl = contentSig(o), sr = contentSig(x);
-      if (b && sl !== b && sr !== b && sl !== sr) {
+      if (b && sl !== b && sr !== b && sl !== sr && remoteDevice && remoteDevice !== deviceId()) {
         conflicts.push({ id: x.id, coll: coll, at: Date.now(), device: deviceLabel(), local: o, remote: x });
       }
       if ((x.u || 0) > (o.u || 0)) byId[x.id] = x;
@@ -299,7 +312,7 @@
     };
   }
 
-  function merge(local, remote, baseAll) {
+  function merge(local, remote, baseAll, remoteDevice) {
     remote = remote || {};
     var out = {
       company: local.company,
@@ -313,7 +326,7 @@
     }
     var conflicts = (local.conflicts || []).slice();
     COLL.forEach(function (c) {
-      var m = mergeColl(c, local[c], (local.del || {})[c], remote[c], (remote.del || {})[c], conflicts, baseAll);
+      var m = mergeColl(c, local[c], (local.del || {})[c], remote[c], (remote.del || {})[c], conflicts, baseAll, remoteDevice);
       out[c] = m.items;
       out.del = out.del || {};
       out.del[c] = m.del;
@@ -411,7 +424,7 @@
     var baseSnap = JSON.parse(JSON.stringify(meta().recs || {}));
     var local = stamp(state);
     return pull().then(function (remote) {
-      var merged = merge(local, remote, baseSnap);
+      var merged = merge(local, remote, baseSnap, remote && remote.device);
       var out = applyPayload(state, merged);
       var same = JSON.stringify(merged) === JSON.stringify(remote);
       absorb(merged);
@@ -465,6 +478,7 @@
     setPassword: setPassword,
     merge: merge,
     resolveConflict: resolveConflict,
-    deviceLabel: deviceLabel
+    deviceLabel: deviceLabel,
+    deviceId: deviceId
   };
 })(typeof window !== 'undefined' ? window : this);
