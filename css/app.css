@@ -47,9 +47,10 @@ input,select,textarea{font:inherit;color:inherit}
 .badge.red{background:var(--red-bg);color:var(--red)}
 .badge.blue{background:var(--blue-bg);color:var(--blue)}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--navy);color:#fff;font-weight:650;font-size:14.5px;padding:12px 16px;border-radius:13px;min-height:46px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--navy);color:#fff;font-weight:650;font-size:14.5px;padding:12px 16px;border-radius:13px;min-height:46px;white-space:nowrap}
 .btn:active{transform:scale(.985)}
 .btn.full{width:100%}
+.btn.grow{flex:1 1 auto;min-width:0}
 .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none}
 .btn.green{background:var(--green)}
 .btn.danger{background:var(--card);color:var(--red);border:1px solid #f0d6d3;box-shadow:none}
