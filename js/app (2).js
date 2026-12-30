@@ -11,7 +11,7 @@
 
   /* ---------- état ---------- */
   var S = load();
-  function blank() { return { v: 1, account: null, company: null, customers: [], quotes: [], invoices: [], cats: [], settings: { lang: 'fr' } }; }
+  function blank() { return { v: 1, account: null, company: null, customers: [], quotes: [], invoices: [], cats: [], gone: {}, settings: { lang: 'fr' } }; }
   function load() {
     try {
       var raw = JSON.parse(localStorage.getItem(KEY));
@@ -22,7 +22,7 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); }
     catch (e) { toast('Stockage plein. Exportez une sauvegarde.'); }
-    if (window.DPSync) { try { window.DPSync.schedule(S); } catch (e) {} }
+    if (window.DPSync) { try { window.DPSync.schedule(syncState()); } catch (e) {} }
   }
   function lang() { return S.settings.lang || 'fr'; }
   function t(k, vars) {
@@ -57,7 +57,11 @@
   function dLabel(s) { if (!s) return '—'; var p = String(s).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : s; }
 
   /* ---------- accès données ---------- */
-  function customer(id) { return S.customers.filter(function (c) { return c.id === id; })[0] || null; }
+  function customer(id) {
+    var c = S.customers.filter(function (x) { return x.id === id; })[0];
+    if (c) return c;
+    return (S.gone && id && S.gone[id]) || null;   /* client supprime : le devis garde son nom */
+  }
   function quote(id) { return S.quotes.filter(function (q) { return q.id === id; })[0] || null; }
   function nextNumber() {
     var y = String(new Date().getFullYear()).slice(2), m = String(new Date().getMonth() + 1).padStart(2, '0');
@@ -335,7 +339,6 @@
     if (!S.company.currency) S.company.currency = 'MAD';
     D.langs.forEach(function (l) { if (!S.company.terms[l]) S.company.terms[l] = D.sampleCompany.terms[l]; });
     save();
-    if (!S.customers.length) seedSamples(false);
     go('#/home');
   };
 
@@ -358,11 +361,37 @@
   }
 
   /* ================= EXEMPLES ================= */
+  function tagDemo(list) {
+    (list || []).forEach(function (x) { if (x) x.demo = true; });
+    return list;
+  }
   function seedSamples(force) {
     if (!S.company || force) S.company = JSON.parse(JSON.stringify(D.sampleCompany));
-    if (force || !S.customers.length) S.customers = JSON.parse(JSON.stringify(D.sampleCustomers));
-    if (force || !S.quotes.length) S.quotes = JSON.parse(JSON.stringify(D.sampleQuotes));
+    if (force || !S.customers.length) S.customers = tagDemo(JSON.parse(JSON.stringify(D.sampleCustomers)));
+    if (force || !S.quotes.length) S.quotes = tagDemo(JSON.parse(JSON.stringify(D.sampleQuotes)));
+    if (S.account) S.account.demo = true;
     save();
+  }
+  function demoCount() {
+    return (S.customers || []).filter(function (x) { return x.demo; }).length +
+           (S.quotes || []).filter(function (x) { return x.demo; }).length +
+           (S.invoices || []).filter(function (x) { return x.demo; }).length;
+  }
+  function demoBadge() { return '<span class="badge ambe" style="font-size:10px">' + esc(t('demo.badge')) + '</span>'; }
+  function demoBanner() {
+    if (!demoCount()) return '';
+    return '<div class="card" style="border-color:#c9a227;margin-bottom:12px">' +
+      '<div class="row between" style="gap:8px"><b style="font-size:13px">' + esc(t('demo.badge')) + '</b>' +
+      '<button class="btn sm" data-act="clearDemo">' + esc(t('demo.clear')) + '</button></div>' +
+      '<div class="small muted" style="margin-top:6px">' + esc(t('demo.note')) + '</div></div>';
+  }
+  /* a sample must never leave the device: no backup, no sync */
+  function syncState() {
+    var c = JSON.parse(JSON.stringify(S));
+    ['customers', 'quotes', 'invoices'].forEach(function (k) {
+      c[k] = (c[k] || []).filter(function (x) { return !x.demo; });
+    });
+    return c;
   }
 
   function quoteTotal(q) { return C.quoteTotals(q); }
@@ -385,7 +414,7 @@
       if (q.status === 'accepted') sum.profit += x.profit;
     });
     var recent = qs.slice(0, 4);
-    view.innerHTML =
+    view.innerHTML = demoBanner() +
       '<div class="hero"><div class="cap">' + esc(t('totals.ttc')) + ' — ' + esc(t('nav.quotes')) + '</div>' +
         '<div class="big">' + money(sum.total) + '</div>' +
         '<div class="stats">' +
@@ -415,7 +444,7 @@
       '<div class="av">' + esc((c ? (c.name || '?') : '?').slice(0, 1).toUpperCase()) + '</div>' +
       '<div class="grow"><div class="t" dir="auto">' + esc(q.projectTitle || q.number) + '</div>' +
       '<div class="s" dir="auto">' + esc(q.number) + ' · ' + esc(c ? (c.company || c.name) : '—') + ' · ' + dLabel(q.date) + '</div></div>' +
-      '<div style="text-align:end"><div class="amt">' + money(x.totalInclTax) + '</div><div style="margin-top:3px">' + statusBadge(q.status) + '</div></div></div>';
+      '<div style="text-align:end"><div class="amt">' + money(x.totalInclTax) + '</div><div style="margin-top:3px">' + statusBadge(q.status) + (q.demo ? ' ' + demoBadge() : '') + '</div></div></div>';
   }
 
   /* ================= CLIENTS ================= */
@@ -437,7 +466,7 @@
           '<div class="av">' + esc((c.name || '?').slice(0, 1).toUpperCase()) + '</div>' +
           '<div class="grow"><div class="t" dir="auto">' + esc(c.company || c.name) + '</div>' +
           '<div class="s" dir="auto">' + esc(c.company ? c.name + ' · ' : '') + esc(c.phone || '') + (c.city ? ' · ' + esc(c.city) : '') + '</div></div>' +
-          '<div class="amt muted" style="font-size:12.5px">' + n + ' ' + esc(t('nav.quotes')).toLowerCase() + '</div></div>';
+          '<div class="amt muted" style="font-size:12.5px">' + n + ' ' + esc(t('nav.quotes')).toLowerCase() + (c.demo ? ' · ' + demoBadge() : '') + '</div></div>';
       }).join('') :
         '<div class="empty"><div class="ico">' + ic('users', 24) + '</div><b>' + esc(t('clients.empty')) + '</b><div class="small" style="margin-top:6px">' + esc(t('clients.emptyHint')) + '</div>' +
         '<button class="btn" style="margin-top:16px" data-act="newClient">' + esc(t('clients.new')) + '</button></div>');
@@ -484,6 +513,8 @@
     var id = b.getAttribute('data-id');
     var used = S.quotes.filter(function (q) { return q.customerId === id; }).length;
     if (!confirm(t('common.confirmDelete') + (used ? ' — ' + used + ' ' + t('quotes.title').toLowerCase() : ''))) return;
+    var gone = customer(id);
+    if (gone) { S.gone = S.gone || {}; S.gone[id] = gone; }
     S.customers = S.customers.filter(function (c) { return c.id !== id; });
     save(); closeSheet(); toast(t('toast.deleted')); route();
   };
@@ -1051,6 +1082,7 @@
 
     h += '<div class="btnrow" style="margin-bottom:20px">' +
       '<button class="btn grow" data-act="pdf" data-id="' + q.id + '">' + ic('print', 18) + ' ' + esc(t('pdf.btn')) + '</button>' +
+      ((q.lang || lang()) !== 'ar' ? '<button class="btn ghost" data-act="pdfDownload" data-id="' + q.id + '">' + ic('print', 18) + ' ' + esc(t('pdf.download')) + '</button>' : '') +
       '<button class="btn ghost" data-act="share" data-id="' + q.id + '">' + ic('share', 18) + '</button>' +
       '<button class="btn ghost" data-act="dupQuote" data-id="' + q.id + '">' + ic('copy', 18) + '</button>' +
       '<button class="btn danger" data-act="delQuote" data-id="' + q.id + '">' + ic('trash', 18) + '</button>' +
@@ -2042,6 +2074,50 @@
   };
   ACT.closeDoc = function () { var h = $('docview'); if (h) h.classList.remove('on'); document.body.style.overflow = ''; };
   ACT.doPrint = function () { window.print(); };
+  var PDF_LABELS = {
+    fr: { quote: 'DEVIS', date: 'Date', valid: "Valable jusqu'au", client: 'Client', designation: 'Désignation', qty: 'Qté', unit: 'Unité', unitPrice: 'P.U. HT', total: 'Total HT', subtotal: 'Sous-total HT', taxable: 'Total HT', discount: 'Remise', vat: 'TVA', totalTTC: 'TOTAL TTC', deposit: 'Acompte', balance: 'Solde', conditions: 'Conditions', bank: 'Banque', project: 'Projet' },
+    en: { quote: 'QUOTE', date: 'Date', valid: 'Valid until', client: 'Client', designation: 'Description', qty: 'Qty', unit: 'Unit', unitPrice: 'Unit price', total: 'Total', subtotal: 'Subtotal', taxable: 'Total excl. tax', discount: 'Discount', vat: 'VAT', totalTTC: 'TOTAL', deposit: 'Deposit', balance: 'Balance', conditions: 'Terms', bank: 'Bank', project: 'Project' }
+  };
+  function frDate(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || ''); }
+  function addDays(iso, days) {
+    var p = String(iso || '').split('-'); if (p.length !== 3) return '';
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + (Number(days) || 30));
+    return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+  }
+  ACT.pdfDownload = function (b) {
+    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    if (!window.DP_PDF) { toast(t('toast.badBackup') || 'PDF'); return; }
+    var lg = (q.lang || lang()) === 'en' ? 'en' : 'fr';
+    var co = S.company || {}, cu = customer(q.customerId) || {}, x = C.quoteTotals(q);
+    var sections = (q.sections || []).map(function (s) {
+      return {
+        title: s.title || '',
+        items: (s.items || []).map(function (it) {
+          var lt = C.lineTotals(it, q.marginPct);
+          return { desc: it.desc || '', qty: lt.qty, unit: t('unit.' + (it.unit || 'u')), unitPrice: lt.sellUnit, total: lt.total };
+        })
+      };
+    });
+    var data = {
+      company: { name: co.name || '', legal: co.rc || '', ice: co.ice || '', if: co.if || '', patente: co.patente || '', cnss: co.cnss || '', address: co.address || '', city: co.city || '', phone: co.phone || '', email: co.email || '', bank: co.bank || '' },
+      client: cu,
+      number: q.number || '', date: frDate(q.date), validUntil: q.validUntil ? frDate(q.validUntil) : addDays(q.date, co.validityDays || 30),
+      status: t('status.' + (q.status || 'draft')),
+      project: q.title || '',
+      sections: sections, totals: x,
+      terms: (co.terms && (co.terms[lg] || co.terms.fr)) || '',
+      labels: PDF_LABELS[lg], currency: 'DH'
+    };
+    try {
+      var bytes = DP_PDF.quotePdf(data);
+      var blob = new Blob([bytes], { type: 'application/pdf' });
+      var a2 = document.createElement('a');
+      a2.href = URL.createObjectURL(blob);
+      a2.download = (q.number || 'devis') + '.pdf';
+      document.body.appendChild(a2); a2.click(); a2.remove();
+      toast(t('pdf.download'));
+    } catch (e) { toast(t('toast.badBackup') || 'PDF'); }
+  };
   function quoteText(q) {
     var x = quoteTotal(q), cu = customer(q.customerId) || {}, co = S.company || {};
     var L = q.lang || 'fr', T_ = function (k) { return (I[L] || I.fr)[k] || k; };
@@ -2144,7 +2220,7 @@
     });
   }
   ACT.backup = function () {
-    var blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+    var blob = new Blob([JSON.stringify(syncState(), null, 2)], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'devis-pro-sauvegarde-' + iso() + '.json';
@@ -2169,6 +2245,7 @@
             quotes: data.quotes,
             invoices: Array.isArray(data.invoices) ? data.invoices : [],
             cats: Array.isArray(data.cats) ? data.cats : [],
+            gone: (data.gone && typeof data.gone === 'object' && !Array.isArray(data.gone)) ? data.gone : {},
             settings: Object.assign({}, base.settings, (data.settings && typeof data.settings === 'object') ? data.settings : {})
           };
           save(); applyLang(); toast(t('toast.restored')); go('#/home');
@@ -2177,6 +2254,13 @@
       fr.readAsText(file); f.value = '';
     };
     f.click();
+  };
+  ACT.clearDemo = function () {
+    ['customers', 'quotes', 'invoices'].forEach(function (k) {
+      S[k] = (S[k] || []).filter(function (x) { return !x.demo; });
+    });
+    if (S.account && S.account.demo) S.account.demo = false;
+    save(); toast(t('demo.cleared')); route();
   };
   ACT.reloadSamples = function () {
     if (!confirm(t('settings.sample') + ' ?')) return;
@@ -2340,4 +2424,5 @@
     if (m) setTimeout(function () { ACT.pdf({ getAttribute: function () { return decodeURIComponent(m[1]); } }); }, 80);
   } catch (e) {}
 })();
+
 
