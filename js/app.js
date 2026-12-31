@@ -82,6 +82,19 @@
   /* ---------- dates ---------- */
   function iso(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function addDays(s, n) { var p = String(s || iso()).split('-').map(Number); var d = new Date(p[0], (p[1] || 1) - 1, p[2] || 1); d.setDate(d.getDate() + n); return iso(d); }
+  /* الأرقام اللي كيكتب المستعمل: الفاصلة عشرية، النقطة آلاف، الأرقام العربية */
+  function moneyIn(v) {
+    if (v === '' || v == null) return '';
+    var s = String(v)
+      .replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+      .replace(/[\u06F0-\u06F9]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); })
+      .replace(/[\s\u00A0\u202F]/g, '')
+      .replace(/,/g, '.')
+      .replace(/\.(?=\d{3}(\D|$))/g, '')
+      .replace(/[^\d.\-]/g, '');
+    var n = parseFloat(s);
+    return isFinite(n) ? n : '';
+  }
   function dLabel(s) { if (!s) return '—'; var p = String(s).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : s; }
 
   /* ---------- accès données ---------- */
@@ -1198,7 +1211,7 @@
     view.querySelectorAll('[data-q]').forEach(function (inp) {
       var handler = function () {
         var k = inp.getAttribute('data-q'), v = inp.value;
-        if (['transport', 'otherExpenses', 'overheadPct', 'marginPct', 'discountValue', 'vatPct', 'depositPct'].indexOf(k) >= 0) q[k] = v === '' ? '' : Number(v);
+        if (['transport', 'otherExpenses', 'overheadPct', 'marginPct', 'discountValue', 'vatPct', 'depositPct'].indexOf(k) >= 0) q[k] = moneyIn(v);
         else q[k] = v;
         if (k === 'lang' && q.notesByLang) q.notes = q.notesByLang[v] || q.notes;
         if (k === 'lang') q.sections.forEach(function (sec) { sec.items.forEach(function (it) { if (it.descByLang && it.descByLang[v]) it.desc = it.descByLang[v]; }); });
@@ -1219,8 +1232,8 @@
         var f = findLine(q, inp.getAttribute('data-l')); if (!f) return;
         var k = inp.getAttribute('data-f'), v = inp.value;
         if (k === 'desc' || k === 'cat' || k === 'unit') f.it[k] = v;
-        else if (k === 'marginPct' || k === 'sellUnit') f.it[k] = v === '' ? '' : Number(v);
-        else f.it[k] = v === '' ? 0 : Number(v);
+        else if (k === 'marginPct' || k === 'sellUnit') f.it[k] = moneyIn(v);
+        else { var mv = moneyIn(v); f.it[k] = (mv === '' ? 0 : mv); }
         logVersion(q, 'edit');
         save(); refresh(q);
       };
@@ -1859,7 +1872,7 @@
   };
   ACT.savePayment = function (b) {
     var v = invoice(b.getAttribute('data-id')); if (!v) return;
-    var amt = Number($('payAmt').value);
+    var amt = moneyIn($('payAmt').value); if (amt === '') amt = 0;
     if (!(amt > 0)) return toast(t('pay.errAmount'));
     v.payments = v.payments || [];
     v.payments.push({ id: uid('pay'), date: $('payDate').value || iso(), amount: amt, method: $('payMethod').value });
