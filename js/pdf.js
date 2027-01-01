@@ -67,10 +67,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     var items = [];
     for (i = 0; i < cps.length; i++) {
       var c = cps[i];
-      if (c === 0x644 && i + 1 < cps.length && AR_LAM_ALEF[cps[i + 1]]) {
-        items.push({ cp: AR_LAM_ALEF[cps[i + 1]], lig: true });
-        i++;
-      } else if (c === 0x200D || c === 0x200C) {
+      if (c === 0x200D || c === 0x200C) {
         items.push({ cp: 0, skip: true });
       } else {
         items.push({ cp: c });
@@ -276,10 +273,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     var items = [];
     for (i = 0; i < cps.length; i++) {
       var c = cps[i];
-      if (c === 0x644 && i + 1 < cps.length && AR_LAM_ALEF[cps[i + 1]]) {
-        items.push({ i0: i, i1: i + 1, cp: AR_LAM_ALEF[cps[i + 1]], lig: true });
-        i++;
-      } else if (c === 0x200D || c === 0x200C) {
+      if (c === 0x200D || c === 0x200C) {
         items.push({ i0: i, i1: i, cp: 0, skip: true });
       } else {
         items.push({ i0: i, i1: i, cp: c });
