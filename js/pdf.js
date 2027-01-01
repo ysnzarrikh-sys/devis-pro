@@ -23,6 +23,18 @@
 var AR_FORMS={32:['U',65150,0,0,0],1600:['C',0,0,0,65151],1569:['U',65152,0,0,0],1570:['R',65153,65154,0,0],1571:['R',65155,65156,0,0],1572:['R',65157,65158,0,0],1573:['R',65159,65160,0,0],1574:['D',65161,65162,65163,65164],1575:['R',65165,65166,0,0],1576:['D',65167,65168,65169,65170],1577:['R',65171,65172,0,0],1578:['D',65173,65174,65175,65176],1579:['D',65177,65178,65179,65180],1580:['D',65181,65182,65183,65184],1581:['D',65185,65186,65187,65188],1582:['D',65189,65190,65191,65192],1583:['R',65193,65194,0,0],1584:['R',65195,65196,0,0],1585:['R',65197,65198,0,0],1586:['R',65199,65200,0,0],1587:['D',65201,65202,65203,65204],1588:['D',65205,65206,65207,65208],1589:['D',65209,65210,65211,65212],1590:['D',65213,65214,65215,65216],1591:['D',65217,65218,65219,65220],1592:['D',65221,65222,65223,65224],1593:['D',65225,65226,65227,65228],1594:['D',65229,65230,65231,65232],1601:['D',65233,65234,65235,65236],1602:['D',65237,65238,65239,65240],1603:['D',65241,65242,65243,65244],1604:['D',65275,65276,65247,65248],1605:['D',65249,65250,65251,65252],1606:['D',65253,65254,65255,65256],1607:['D',65257,65258,65259,65260],1608:['R',65261,65262,0,0],1609:['D',65263,65264,0,0],1610:['D',65265,65266,65267,65268],};
 var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
 
+  /* table inverse : forme de presentation -> lettre(s) de base (CMap ToUnicode) */
+  var FORM_TO_BASE = (function () {
+    var m = {}, k, e, i, f, a;
+    for (k in AR_FORMS) {
+      e = AR_FORMS[k];
+      for (i = 1; i < 5; i++) { f = e[i]; if (f && f !== Number(k)) m[f] = [Number(k)]; }
+    }
+    for (a in AR_LAM_ALEF) m[AR_LAM_ALEF[a]] = [Number(a), 0x644]; /* ordre visuel : les extracteurs inversent le run */
+    return m;
+  })();
+  function uniFor(cp) { return FORM_TO_BASE[cp] || [cp]; }
+
 
   var AR = null; /* police chargée : { cmap, width, unitsPerEm, ... } */
   var AR_FF = null; /* FontFace enregistrée pour la mesure navigateur */
@@ -319,7 +331,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
   }
 
   /* ---- construction du document ---- */
-  function Doc() { this.pages = []; this.cur = null; this.arGids = {}; this.arGidsB = {}; this.foot = null; }
+  function Doc() { this.pages = []; this.cur = null; this.arGids = {}; this.arGidsB = {}; this.arUni = {}; this.arUniB = {}; this.foot = null; }
   Doc.prototype.newPage = function () {
     this.cur = { ops: [], y: 0 };
     this.pages.push(this.cur);
@@ -334,6 +346,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
       var AFF = useB ? 'DPArabicB' : 'DPArabic';
       var asz = size * AR_SIZE;
       var gset = useB ? this.arGidsB : this.arGids;
+      var uni = useB ? this.arUniB : this.arUni;
       var segs = segments(s), cx = x, i, j, hexs;
       for (i = 0; i < segs.length; i++) {
         var seg = segs[i];
@@ -357,6 +370,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
               var c2 = clusters[k];
               gid = AF.gid(c2.cp);
               gset[gid] = 1;
+              uni[gid] = uniFor(c2.cp);
               var px = cx + (meas[c2.i0].x - minL);
               this.cur.ops.push('BT /' + AFN + ' ' + asz.toFixed(2) + ' Tf ' + tr + '1 0 0 1 ' + px.toFixed(2) + ' ' + y.toFixed(2) + ' Tm <' + ('0000' + gid.toString(16)).slice(-4) + '> Tj ET');
             }
@@ -368,6 +382,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
             for (j = 0; j < seg.cps.length; j++) {
               gid = AF.gid(seg.cps[j]);
               gset[gid] = 1;
+              uni[gid] = uniFor(seg.cps[j]);
               hexs += ('0000' + gid.toString(16)).slice(-4);
               cx += AF.adv1000(gid) * asz / 1000;
             }
@@ -407,10 +422,10 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     var catId = next++, pagesId = next++, f1 = next++, f2 = next++;
     var arIds = null, arIdsB = null;
     if (AR && Object.keys(this.arGids).length) {
-      arIds = { file: next++, desc: next++, cid: next++, type0: next++ };
+      arIds = { file: next++, desc: next++, cid: next++, type0: next++, uni: next++ };
     }
     if (ARB && Object.keys(this.arGidsB).length) {
-      arIdsB = { file: next++, desc: next++, cid: next++, type0: next++ };
+      arIdsB = { file: next++, desc: next++, cid: next++, type0: next++, uni: next++ };
     }
     var pageIds = [], contentIds = [], i;
     for (i = 0; i < this.pages.length; i++) { pageIds.push(next++); contentIds.push(next++); }
@@ -421,8 +436,30 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     objs[f1] = enc('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     objs[f2] = enc('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
 
-    function emitArabicFont(F, ids, gset, baseName) {
+    function toUniCMap(uniMap, gids) {
+      var entries = gids.filter(function (g) { return uniMap[g] && uniMap[g].length; });
+      var out = '/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n' +
+        '/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n' +
+        '/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n' +
+        '1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n';
+      var i, j;
+      for (i = 0; i < entries.length; i += 100) {
+        var part = entries.slice(i, i + 100);
+        out += part.length + ' beginbfchar\n';
+        for (j = 0; j < part.length; j++) {
+          var g = part[j], hex = '', u = uniMap[g];
+          for (var q = 0; q < u.length; q++) hex += ('0000' + u[q].toString(16)).slice(-4);
+          out += '<' + ('0000' + g.toString(16)).slice(-4) + '> <' + hex + '>\n';
+        }
+        out += 'endbfchar\n';
+      }
+      out += 'endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n';
+      return out;
+    }
+    function emitArabicFont(F, ids, gset, baseName, uniMap) {
       var gids = Object.keys(gset).map(Number).sort(function (a, b) { return a - b; });
+      var cmapStr = toUniCMap(uniMap || {}, gids);
+      objs[ids.uni] = enc('<< /Length ' + cmapStr.length + ' >>\nstream\n' + cmapStr + '\nendstream');
       var wparts = [], k = 0;
       while (k < gids.length) {
         var start = gids[k], run = [start];
@@ -439,10 +476,10 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
       objs[ids.cid] = enc('<< /Type /Font /Subtype /CIDFontType2 /BaseFont /' + baseName + ' ' +
         '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> ' +
         '/FontDescriptor ' + ids.desc + ' 0 R /DW 1000 /W [' + wparts.join(' ') + '] >>');
-      objs[ids.type0] = enc('<< /Type /Font /Subtype /Type0 /BaseFont /' + baseName + ' /Encoding /Identity-H /DescendantFonts [' + ids.cid + ' 0 R] >>');
+      objs[ids.type0] = enc('<< /Type /Font /Subtype /Type0 /BaseFont /' + baseName + ' /Encoding /Identity-H /ToUnicode ' + ids.uni + ' 0 R /DescendantFonts [' + ids.cid + ' 0 R] >>');
     }
-    if (arIds) emitArabicFont(AR, arIds, this.arGids, 'NotoSansArabic');
-    if (arIdsB) emitArabicFont(ARB, arIdsB, this.arGidsB, 'NotoSansArabicSemiBold');
+    if (arIds) emitArabicFont(AR, arIds, this.arGids, 'NotoSansArabic', this.arUni);
+    if (arIdsB) emitArabicFont(ARB, arIdsB, this.arGidsB, 'NotoSansArabicSemiBold', this.arUniB);
 
     for (i = 0; i < this.pages.length; i++) {
       var ops = this.pages[i].ops.slice();
