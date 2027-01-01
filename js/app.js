@@ -2228,7 +2228,7 @@
   }
   ACT.pdfDownload = function (b) {
     var q = quote(b.getAttribute('data-id')); if (!q) return;
-    if (!window.DP_PDF) { toast(t('toast.badBackup') || 'PDF'); return; }
+    if (!window.DP_PDF) { toast(t('pdf.errModule') || 'PDF'); return; }
     if (window.DP_PDF.hasArabic && !DP_PDF.hasArabic() && !b.__pdfTried) {
       b.__pdfTried = 1;
       DP_PDF.loadArabic('js/NotoSansArabic-Regular.ttf', 'js/NotoSansArabic-SemiBold.ttf').then(function () { ACT.pdfDownload(b); }, function () { ACT.pdfDownload(b); });
@@ -2263,7 +2263,7 @@
       a2.download = (q.number || 'devis') + '.pdf';
       document.body.appendChild(a2); a2.click(); a2.remove();
       toast(t('pdf.download'));
-    } catch (e) { toast(t('toast.badBackup') || 'PDF'); }
+    } catch (e) { toast(t('pdf.err') || 'PDF'); }
   };
   function quoteText(q) {
     var x = quoteTotal(q), cu = customer(q.customerId) || {}, co = S.company || {};

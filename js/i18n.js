@@ -106,6 +106,8 @@
     "toast.needClient": "Choisissez un client.", "toast.needLines": "Ajoutez au moins une ligne.",
     "toast.restored": "Sauvegarde restaurée", "toast.wiped": "Données effacées",
     "toast.sample": "Exemples rechargés", "toast.badBackup": "Fichier de sauvegarde illisible.",
+    "pdf.err": "Le PDF n\u2019a pas pu être créé. Réessayez.",
+    "pdf.errModule": "Le module PDF n\u2019a pas pu se charger. Vérifiez la connexion et réessayez.",
     "toast.pdfBuilding": "Préparation du document…",
 
     "unit.m2": "m²", "unit.m3": "m³", "unit.ml": "ml", "unit.kg": "kg", "unit.u": "unité",
@@ -226,6 +228,8 @@
     "toast.needClient": "اختر زبوناً.", "toast.needLines": "أضف بنداً واحداً على الأقل.",
     "toast.restored": "تم استرجاع النسخة", "toast.wiped": "تم حذف البيانات",
     "toast.sample": "تم تحميل الأمثلة", "toast.badBackup": "ملف النسخة غير مقروء.",
+    "pdf.err": "ما قدرناش نوجدو الـPDF. عاود المحاولة.",
+    "pdf.errModule": "وحدة الـPDF ما تحملاتش. تحقق من الإنترنت و عاود.",
     "toast.pdfBuilding": "تجهيز الوثيقة…",
 
     "unit.m2": "م²", "unit.m3": "م³", "unit.ml": "م.ط", "unit.kg": "كلغ", "unit.u": "وحدة",
@@ -345,6 +349,8 @@
     "toast.needClient": "Choose a customer.", "toast.needLines": "Add at least one line.",
     "toast.restored": "Backup restored", "toast.wiped": "Data erased",
     "toast.sample": "Samples reloaded", "toast.badBackup": "Unreadable backup file.",
+    "pdf.err": "The PDF could not be created. Try again.",
+    "pdf.errModule": "The PDF module could not load. Check the connection and retry.",
     "toast.pdfBuilding": "Building the document…",
 
     "unit.m2": "m²", "unit.m3": "m³", "unit.ml": "lm", "unit.kg": "kg", "unit.u": "unit",
