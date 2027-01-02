@@ -71,7 +71,7 @@
     "quotes.more": "Plus d'options", "quotes.calc": "Calculs",
 
     "status.draft": "Brouillon", "status.sent": "Envoyé", "status.accepted": "Accepté",
-    "status.rejected": "Refusé", "status.expired": "Expiré",
+    "status.rejected": "Refusé", "status.expired": "Expiré", "status.credit": "Avoir",
 
     "totals.material": "Matériaux", "totals.labour": "Main-d'œuvre", "totals.equipment": "Matériel",
     "totals.additional": "Frais divers", "totals.transport": "Transport", "totals.other": "Autres frais",
@@ -192,7 +192,7 @@
     "quotes.more": "خيارات أخرى", "quotes.calc": "الحسابات",
 
     "status.draft": "مسودة", "status.sent": "مُرسل", "status.accepted": "مقبول",
-    "status.rejected": "مرفوض", "status.expired": "منتهي",
+    "status.rejected": "مرفوض", "status.expired": "منتهي", "status.credit": "إشعار دائن",
 
     "totals.material": "المواد", "totals.labour": "اليد العاملة", "totals.equipment": "المعدات",
     "totals.additional": "مصاريف أخرى", "totals.transport": "النقل", "totals.other": "مصاريف متنوعة",
@@ -314,7 +314,7 @@
     "quotes.more": "More options", "quotes.calc": "Calculations",
 
     "status.draft": "Draft", "status.sent": "Sent", "status.accepted": "Accepted",
-    "status.rejected": "Rejected", "status.expired": "Expired",
+    "status.rejected": "Rejected", "status.expired": "Expired", "status.credit": "Credit note",
 
     "totals.material": "Materials", "totals.labour": "Labour", "totals.equipment": "Equipment",
     "totals.additional": "Other costs", "totals.transport": "Transport", "totals.other": "Other expenses",

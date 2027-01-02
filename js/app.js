@@ -1813,7 +1813,7 @@
     if (inv.kind === 'credit') { toast(t('inv.credit')); return; }
     var cr = JSON.parse(JSON.stringify(inv));
     cr.id = uid('inv'); cr.kind = 'credit'; cr.number = nextCreditNumber(inv);
-    cr.date = iso(); cr.dueDate = ''; cr.status = 'sent'; cr.payments = []; cr.history = [];
+    cr.date = iso(); cr.dueDate = ''; cr.status = 'credit'; cr.payments = []; cr.history = [];
     cr.creditOf = inv.id; cr.creditOfNumber = inv.number;
     invoices().push(cr);
     save();
@@ -1932,7 +1932,7 @@
     var v = invoice(id); if (!v) return go('#/quotes');
     setTabs('quotes');
     var tv = invTotals(v), c = customer(v.customerId);
-    setTop({ title: v.number, sub: c ? (c.company || c.name) : '', back: true, right: '<button class="iconbtn" data-act="credit" data-id="' + v.id + '">' + ic('doc', 19) + '</button><button class="iconbtn" data-act="remind" data-id="' + v.id + '">' + ic('bell', 19) + '</button><button class="iconbtn" data-act="pdf" data-id="' + v.id + '">' + ic('print', 19) + '</button>' });
+    setTop({ title: v.number, sub: c ? (c.company || c.name) : '', back: true, right: '<button class="iconbtn" data-act="pdfDownload" data-id="' + v.id + '">' + ic('print', 19) + '</button><button class="iconbtn" data-act="credit" data-id="' + v.id + '">' + ic('doc', 19) + '</button><button class="iconbtn" data-act="remind" data-id="' + v.id + '">' + ic('bell', 19) + '</button><button class="iconbtn" data-act="pdf" data-id="' + v.id + '">' + ic('print', 19) + '</button>' });
     var h = (v.kind === 'credit' && v.creditOfNumber ? '<div class="tiny muted" style="margin-bottom:6px">' + esc(t('inv.creditOf')) + ' ' + esc(v.creditOfNumber) + '</div>' : '') +
       '<div class="card tight"><div class="row between"><b class="small">' + esc(t('inv.title')) + '</b>' + invBadge(v) + '</div>' +
       '<div class="grid2" style="margin-top:9px">' +
@@ -2353,7 +2353,7 @@
     return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
   }
   ACT.pdfDownload = function (b) {
-    var q = quote(b.getAttribute('data-id')); if (!q) return;
+    var q = quote(b.getAttribute('data-id')) || invoice(b.getAttribute('data-id')); if (!q) return;
     if (!window.DP_PDF) { toast(t('pdf.errModule') || 'PDF'); return; }
     if (window.DP_PDF.hasArabic && !DP_PDF.hasArabic() && !b.__pdfTried) {
       b.__pdfTried = 1;
@@ -2374,12 +2374,15 @@
     var data = {
       company: { name: co.name || '', legal: co.rc || '', ice: co.ice || '', if: co.if || '', patente: co.patente || '', cnss: co.cnss || '', address: co.address || '', city: co.city || '', phone: co.phone || '', email: co.email || '', bank: co.bank || '' },
       client: cu,
-      number: q.number || '', date: pdfDate(q), validUntil: q.validUntil ? frDate(q.validUntil) : addDays(q.date || iso(), co.validityDays || 30),
+      number: q.number || '', date: pdfDate(q), validUntil: q.kind === 'credit' ? '' : (q.validUntil ? frDate(q.validUntil) : addDays(q.date || iso(), co.validityDays || 30)),
       status: t('status.' + (q.status || 'draft')),
       project: q.title || '',
       sections: sections, totals: x,
       terms: (co.terms && (co.terms[lg] || co.terms.fr)) || '',
-      labels: PDF_LABELS[lg], currency: 'DH', lang: lg
+      labels: q.kind === 'credit' ? Object.assign({}, PDF_LABELS[lg], { quote: lg === 'en' ? 'CREDIT NOTE' : 'AVOIR' }) : PDF_LABELS[lg],
+      ref: (q.kind === 'credit' && q.creditOfNumber) ? ((lg === 'en' ? 'Credit note for ' : 'Avoir sur ') + q.creditOfNumber) : '',
+      negate: q.kind === 'credit',
+      currency: 'DH', lang: lg
     };
     try {
       var bytes = DP_PDF.quotePdf(data);

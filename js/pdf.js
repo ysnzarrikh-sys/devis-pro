@@ -583,8 +583,9 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     doc.textRight((L.date || 'Date') + ' : ' + (d.date || ''), right, y - 15, 8.5);
     if (d.validUntil) doc.textRight((L.valid || 'Valable jusqu\'au') + ' : ' + d.validUntil, right, y - 27, 8.5);
     if (d.status) doc.textRight(d.status, right, y - 39, 8.5);
+    if (d.ref) doc.textRight(d.ref, right, y - 51, 8.5);
 
-    y = Math.min(y2, y - 58) - 10;
+    y = Math.min(y2, y - (d.ref ? 70 : 58)) - 10;
     doc.line(m, y + 8, right, y + 8, 0.8);
     y -= 6;
 
@@ -643,12 +644,13 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
 
     /* totaux */
     y -= 8;
+    var sg = d.negate ? '-' : '';
     var rows = [
-      [L.subtotal || 'Sous-total HT', money(d.totals.sellSubtotal, cur)],
+      [L.subtotal || 'Sous-total HT', sg + money(d.totals.sellSubtotal, cur)],
       d.totals.discount > 0 ? [L.discount || 'Remise', '-' + money(d.totals.discount, cur)] : null,
-      d.totals.discount > 0 ? [L.taxable || 'Total HT', money(d.totals.taxable, cur)] : null,
-      d.totals.vatPct ? [(L.vat || 'TVA') + ' ' + d.totals.vatPct + ' %', money(d.totals.vat, cur)] : null,
-      [L.totalTTC || 'TOTAL TTC', money(d.totals.totalInclTax, cur)],
+      d.totals.discount > 0 ? [L.taxable || 'Total HT', sg + money(d.totals.taxable, cur)] : null,
+      d.totals.vatPct ? [(L.vat || 'TVA') + ' ' + d.totals.vatPct + ' %', sg + money(d.totals.vat, cur)] : null,
+      [L.totalTTC || 'TOTAL TTC', sg + money(d.totals.totalInclTax, cur)],
       d.totals.depositPct ? [(L.deposit || 'Acompte') + ' ' + d.totals.depositPct + ' %', money(d.totals.deposit, cur)] : null,
       d.totals.depositPct ? [L.balance || 'Solde', money(d.totals.balance, cur)] : null
     ].filter(Boolean);
