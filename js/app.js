@@ -1814,11 +1814,12 @@
         : '<div class="empty">' + esc(t('inv.statementEmpty')) + '</div>'));
   };
 
-  function invBadge(inv) {
+  function invStatusBadge(inv) {
     var st = invStatus(inv);
     var cls = { draft: '', sent: 'blue', partial: 'amber', paid: 'green' }[st] || '';
-    return '<span class="badge ' + cls + '">' + esc(t('inv.' + st)) + '</span>' + lateBadge(inv);
+    return '<span class="badge ' + cls + '">' + esc(t('inv.' + st)) + '</span>';
   }
+  function invBadge(inv) { return invStatusBadge(inv) + lateBadge(inv); }
   function makeInvoiceFromQuote(q, lineIds) {
     var copy = JSON.parse(JSON.stringify(q));
     copy.id = uid('inv'); copy.number = nextInvoiceNumber(); copy.kind = 'invoice';
@@ -1888,12 +1889,12 @@
       '</div>';
     if (!list.length) h += '<div class="empty">' + esc(t('inv.empty')) + '</div>';
     list.forEach(function (v) {
-      var tv = invTotals(v), c = customer(v.customerId);
+      var tv = invTotals(v), c = customer(v.customerId), late = lateBadge(v);
       h += '<div class="item" data-go="#/invoice/' + v.id + '">' +
         '<div class="av">' + esc((c ? (c.name || '?') : '?').slice(0, 1).toUpperCase()) + '</div>' +
         '<div class="grow"><div class="t">' + esc(v.number) + '</div>' +
-        '<div class="s">' + esc(c ? (c.company || c.name) : '—') + ' · ' + dLabel(v.date) + (tv.due > 0.009 ? ' · ' + esc(t('inv.due')) + ' ' + money(tv.due) : '') + '</div></div>' +
-        '<div style="text-align:end"><div class="amt">' + money(tv.x.totalInclTax) + '</div><div style="margin-top:3px">' + invBadge(v) + '</div></div></div>';
+        '<div class="s" style="white-space:normal;overflow:visible;text-overflow:clip">' + esc(c ? (c.company || c.name) : '—') + ' · ' + dLabel(v.date) + (tv.due > 0.009 && !late ? ' · ' + esc(t('inv.due')) + ' ' + money(tv.due) : '') + '</div>' + (late ? '<div style="margin-top:5px">' + late + '</div>' : '') + '</div>' +
+        '<div style="text-align:end"><div class="amt">' + money(tv.x.totalInclTax) + '</div><div style="margin-top:3px">' + invStatusBadge(v) + '</div></div></div>';
     });
     view.innerHTML = h;
   }
