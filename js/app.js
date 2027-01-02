@@ -2352,6 +2352,12 @@
     var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + (Number(days) || 30));
     return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
   }
+  function creditTerms(q, lg) {
+    var n = q.creditOfNumber || '';
+    if (lg === 'ar') return 'إشعار دائن صادر عن إلغاء كلي أو جزئي للفاتورة ' + n + ' . المبلغ يُخصم من الأداء الموالي أو يُرجع للعميل.';
+    if (lg === 'en') return 'Credit note issued for the full or partial cancellation of invoice ' + n + '. The amount is deducted from the next payment or refunded to the client.';
+    return 'Avoir émis en annulation totale ou partielle de la facture ' + n + '. Montant à déduire du prochain règlement ou à rembourser au client.';
+  }
   ACT.pdfDownload = function (b) {
     var q = quote(b.getAttribute('data-id')) || invoice(b.getAttribute('data-id')); if (!q) return;
     if (!window.DP_PDF) { toast(t('pdf.errModule') || 'PDF'); return; }
@@ -2378,7 +2384,7 @@
       status: t('status.' + (q.status || 'draft')),
       project: q.title || '',
       sections: sections, totals: x,
-      terms: (co.terms && (co.terms[lg] || co.terms.fr)) || '',
+      terms: q.kind === 'credit' ? creditTerms(q, lg) : ((co.terms && (co.terms[lg] || co.terms.fr)) || ''),
       labels: q.kind === 'credit' ? Object.assign({}, PDF_LABELS[lg], { quote: lg === 'en' ? 'CREDIT NOTE' : 'AVOIR' }) : PDF_LABELS[lg],
       ref: (q.kind === 'credit' && q.creditOfNumber) ? ((lg === 'en' ? 'Credit note for ' : 'Avoir sur ') + q.creditOfNumber) : '',
       negate: q.kind === 'credit',
