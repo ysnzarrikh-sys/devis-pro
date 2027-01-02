@@ -712,6 +712,8 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     y -= 8;
     var sg = d.negate ? '-' : '';
     var rows = [
+      d.totals.transport > 0 ? [L.transport || 'Transport', sg + money(d.totals.transport, cur)] : null,
+      d.totals.other > 0 ? [L.other || 'Frais divers', sg + money(d.totals.other, cur)] : null,
       [L.subtotal || 'Sous-total HT', sg + money(d.totals.sellSubtotal, cur)],
       d.totals.discount > 0 ? [L.discount || 'Remise', '-' + money(d.totals.discount, cur)] : null,
       d.totals.discount > 0 ? [L.taxable || 'Total HT', sg + money(d.totals.taxable, cur)] : null,
