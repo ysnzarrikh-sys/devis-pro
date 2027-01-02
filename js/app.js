@@ -1208,7 +1208,7 @@
 
     h += '<div class="btnrow" style="margin-bottom:20px">' +
       '<button class="btn" data-act="pdf" data-id="' + q.id + '">' + ic('print', 18) + ' PDF</button>' +
-      ((q.lang || lang()) !== 'ar' ? '<button class="btn ghost grow" data-act="pdfDownload" data-id="' + q.id + '">' + ic('print', 18) + ' ' + esc(t('pdf.download')) + '</button>' : '') +
+      '<button class="btn ghost grow" data-act="pdfDownload" data-id="' + q.id + '">' + ic('print', 18) + ' ' + esc(t('pdf.download')) + '</button>' +
       '<button class="btn ghost" data-act="share" data-id="' + q.id + '">' + ic('share', 18) + '</button>' +
       '<button class="btn ghost" data-act="dupQuote" data-id="' + q.id + '">' + ic('copy', 18) + '</button>' +
       '<button class="btn danger" data-act="delQuote" data-id="' + q.id + '">' + ic('trash', 18) + '</button>' +
@@ -1703,6 +1703,7 @@
     var host = $('docview');
     if (!host) { host = document.createElement('div'); host.id = 'docview'; host.className = 'docview'; document.body.appendChild(host); }
     host.innerHTML = '<div class="docbar"><button class="btn sm" data-act="doPrint">' + ic('print', 17) + ' ' + esc(t('pdf.print')) + '</button>' +
+      '<button class="btn sm ghost" data-act="pdfDownload" data-id="' + q.id + '">' + esc(t('pdf.download')) + '</button>' +
       '<button class="btn sm ghost" data-act="shareSlip" data-id="' + q.id + '">' + ic('share', 17) + '</button>' +
       '<button class="btn sm ghost" data-act="closeDoc">' + ic('x', 17) + '</button></div>' +
       '<div class="doccwrap">' + buildSlip(q) + '</div>';
@@ -1820,8 +1821,8 @@
         if (!String(it.desc || '').trim()) return;
         var lt = C.lineTotals(it, inv.marginPct);
         rows += '<div class="item"><input type="checkbox" class="chk" data-cr-line="' + it.id + '" checked style="margin:0 10px 0 0">' +
-          '<div class="grow"><div class="t" dir="auto">' + esc(it.desc) + '</div>' +
-          '<div class="s">' + esc(num(it.qty) + ' ' + t('unit.' + (it.unit || 'u')) + ' · ' + money(lt.total)) + '</div></div>' +
+          '<div class="grow"><div class="t" dir="auto" style="white-space:normal">' + esc(it.desc) + '</div>' +
+          '<div class="s">' + esc(num(it.qty) + ' ' + t('unit.' + (it.unit || 'u'))) + ' · ' + money(lt.total) + '</div></div>' +
           '<input class="inp qty" data-cr-qty="' + it.id + '" value="' + esc(num(it.qty)) + '" inputmode="decimal" style="width:72px;text-align:end">' +
           '</div>';
       });
@@ -1986,7 +1987,7 @@
     var v = invoice(id); if (!v) return go('#/quotes');
     setTabs('quotes');
     var tv = invTotals(v), c = customer(v.customerId);
-    setTop({ title: v.number, sub: c ? (c.company || c.name) : '', back: true, right: '<button class="iconbtn" data-act="pdfDownload" data-id="' + v.id + '">' + ic('print', 19) + '</button><button class="iconbtn" data-act="credit" data-id="' + v.id + '">' + ic('doc', 19) + '</button><button class="iconbtn" data-act="remind" data-id="' + v.id + '">' + ic('bell', 19) + '</button><button class="iconbtn" data-act="pdf" data-id="' + v.id + '">' + ic('print', 19) + '</button>' });
+    setTop({ title: v.number, sub: c ? (c.company || c.name) : '', back: true, right: '<button class="iconbtn" data-act="credit" data-id="' + v.id + '">' + ic('doc', 19) + '</button><button class="iconbtn" data-act="remind" data-id="' + v.id + '">' + ic('bell', 19) + '</button><button class="iconbtn" data-act="pdf" data-id="' + v.id + '">' + ic('print', 19) + '</button>' });
     var h = (v.kind === 'credit' && v.creditOfNumber ? '<div class="tiny muted" style="margin-bottom:6px">' + esc(t('inv.creditOf')) + ' ' + esc(v.creditOfNumber) + '</div>' : '') +
       '<div class="card tight"><div class="row between"><b class="small">' + esc(t('inv.title')) + '</b>' + invBadge(v) + '</div>' +
       '<div class="grid2" style="margin-top:9px">' +
@@ -2391,7 +2392,8 @@
   ACT.doPrint = function () { window.print(); };
   var PDF_LABELS = {
     fr: { quote: 'DEVIS', date: 'Date', valid: "Valable jusqu'au", client: 'Client', designation: 'Désignation', qty: 'Qté', unit: 'Unité', unitPrice: 'P.U. HT', total: 'Total HT', subtotal: 'Sous-total HT', taxable: 'Total HT', discount: 'Remise', vat: 'TVA', totalTTC: 'TOTAL TTC', deposit: 'Acompte', balance: 'Solde', conditions: 'Conditions', bank: 'Banque', project: 'Projet' },
-    en: { quote: 'QUOTE', date: 'Date', valid: 'Valid until', client: 'Client', designation: 'Description', qty: 'Qty', unit: 'Unit', unitPrice: 'Unit price', total: 'Total', subtotal: 'Subtotal', taxable: 'Total excl. tax', discount: 'Discount', vat: 'VAT', totalTTC: 'TOTAL', deposit: 'Deposit', balance: 'Balance', conditions: 'Terms', bank: 'Bank', project: 'Project' }
+    en: { quote: 'QUOTE', date: 'Date', valid: 'Valid until', client: 'Client', designation: 'Description', qty: 'Qty', unit: 'Unit', unitPrice: 'Unit price', total: 'Total', subtotal: 'Subtotal', taxable: 'Total excl. tax', discount: 'Discount', vat: 'VAT', totalTTC: 'TOTAL', deposit: 'Deposit', balance: 'Balance', conditions: 'Terms', bank: 'Bank', project: 'Project' },
+    ar: { quote: 'عرض سعر', date: 'التاريخ', valid: 'صالح حتى', client: 'العميل', designation: 'البيان', qty: 'الكمية', unit: 'الوحدة', unitPrice: 'الثمن ف.ض', total: 'المجموع ف.ض', subtotal: 'المجموع الفرعي ف.ض', taxable: 'المجموع ف.ض', discount: 'تخفيض', vat: 'الضريبة', totalTTC: 'المجموع مع الضريبة', deposit: 'تسبيق', balance: 'الباقي', conditions: 'الشروط', bank: 'البنك', project: 'المشروع' }
   };
   function frDate(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || ''); }
   /* jamais de « Date : » vide : date du devis, sinon date de création, sinon aujourd'hui */
@@ -2420,7 +2422,8 @@
       DP_PDF.loadArabic('js/NotoSansArabic-Regular.ttf', 'js/NotoSansArabic-SemiBold.ttf').then(function () { ACT.pdfDownload(b); }, function () { ACT.pdfDownload(b); });
       return;
     }
-    var lg = (q.lang || lang()) === 'en' ? 'en' : 'fr';
+    var lg0 = q.lang || lang();
+    var lg = lg0 === 'en' ? 'en' : (lg0 === 'ar' ? 'ar' : 'fr');
     var co = S.company || {}, cu = customer(q.customerId) || {}, x = C.quoteTotals(q);
     var sections = (q.sections || []).map(function (s) {
       return {
@@ -2439,8 +2442,8 @@
       project: q.title || '',
       sections: sections, totals: x,
       terms: q.kind === 'credit' ? creditTerms(q, lg) : ((co.terms && (co.terms[lg] || co.terms.fr)) || ''),
-      labels: q.kind === 'credit' ? Object.assign({}, PDF_LABELS[lg], { quote: lg === 'en' ? 'CREDIT NOTE' : 'AVOIR' }) : PDF_LABELS[lg],
-      ref: (q.kind === 'credit' && q.creditOfNumber) ? ((lg === 'en' ? 'Credit note for ' : 'Avoir sur ') + q.creditOfNumber) : '',
+      labels: q.kind === 'credit' ? Object.assign({}, PDF_LABELS[lg], { quote: lg === 'en' ? 'CREDIT NOTE' : (lg === 'ar' ? 'إشعار دائن' : 'AVOIR') }) : PDF_LABELS[lg],
+      ref: (q.kind === 'credit' && q.creditOfNumber) ? ((lg === 'en' ? 'Credit note for ' : (lg === 'ar' ? 'إشعار دائن على ' : 'Avoir sur ')) + q.creditOfNumber) : '',
       negate: q.kind === 'credit',
       currency: 'DH', lang: lg
     };
