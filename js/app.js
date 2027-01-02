@@ -1979,9 +1979,21 @@
     try { return new Date(m + '-01T00:00:00').toLocaleDateString(lang() === 'ar' ? 'ar-MA' : lang(), { month: 'long', year: 'numeric' }); }
     catch (e) { return m; }
   }
+  var vatYearSel = null;
+  function vatYears() {
+    var ys = {};
+    invoices().forEach(function (v) { var d = String(v.date || '').slice(0, 4); if (/^\d{4}$/.test(d)) ys[d] = 1; });
+    ys[String(new Date().getFullYear())] = 1;
+    return Object.keys(ys).sort().reverse();
+  }
+  function vatYearNow() {
+    var years = vatYears();
+    return (vatYearSel && years.indexOf(vatYearSel) >= 0) ? vatYearSel : String(new Date().getFullYear());
+  }
+  ACT.vatYear = function (b) { vatYearSel = b.getAttribute('data-y'); viewVat(); };
   function viewVat() {
     setTabs('quotes');
-    var year = String(new Date().getFullYear());
+    var years = vatYears(), year = vatYearNow();
     var rows = vatRows(year), tHt = 0, tVat = 0, tTtc = 0;
     rows.forEach(function (r) { tHt += r.ht; tVat += r.vat; tTtc += r.ttc; });
     setTop({ title: t('vat.title'), sub: year, back: true, right: '<button class="iconbtn" data-act="vatCsv">' + ic('doc', 19) + '</button>' });
@@ -1990,6 +2002,9 @@
       '<div class="kpi"><div class="lbl">' + esc(t('vat.vat')) + '</div><div class="val">' + money(tVat) + '</div></div>' +
       '</div>' +
       '<div class="card tight"><div class="row between"><b class="small">' + esc(t('vat.ttc')) + '</b><b>' + money(tTtc) + '</b></div></div>';
+    if (years.length > 1) h += '<div class="chips" style="margin:6px 0 10px">' + years.map(function (y) {
+      return '<button class="' + (y === year ? 'on' : '') + '" data-act="vatYear" data-y="' + y + '">' + y + '</button>';
+    }).join('') + '</div>';
     if (!rows.length) h += '<div class="empty">' + esc(t('vat.empty')) + '</div>';
     rows.forEach(function (r) {
       h += '<div class="item"><div class="grow"><div class="t">' + esc(monthLabel(r.m)) + '</div>' +
@@ -2000,7 +2015,7 @@
     view.innerHTML = h;
   }
   ACT.vatCsv = function () {
-    var year = String(new Date().getFullYear());
+    var year = vatYearNow();
     var rows = vatRows(year);
     var sep = ';';
     var lines = [[t('vat.month'), t('vat.ht'), t('vat.vat'), t('vat.ttc'), t('vat.currency')].join(sep)];
