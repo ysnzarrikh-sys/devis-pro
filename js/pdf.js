@@ -673,7 +673,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
         if (RTL) {
           doc.textRight(clip(desc[0] || '', 9, descW), rc.des, y, 9);
           doc.textRight(qtyFmt(it.qty), rc.qty, y, 9);
-          doc.text(String(it.unit || '').replace(/م²/g, '²م'), rc.unit, y, 9);
+          doc.text(String(it.unit || '').replace(/\s*م²|\s*²م/g, ' متر مربع'), rc.unit, y, 8.5);
           doc.text(puTxt, rc.pu, y, fitSize(puTxt, rc.unit - rc.pu - 6, 9));
           doc.text(totTxt, rc.tot, y, fitSize(totTxt, rc.pu - rc.tot - 6, 9));
         } else {
