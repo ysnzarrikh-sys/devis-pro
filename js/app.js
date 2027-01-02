@@ -2415,6 +2415,8 @@
         '<th class="c">' + esc(T_('pdf.unit')) + '</th><th class="r">' + esc(T_('pdf.unitPrice')) + '</th><th class="r">' + esc(T_('pdf.total')) + '</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table>' +
       '<div class="dsum"><table>' +
+        (x.transport ? '<tr><td>' + esc(T_('totals.transport')) + '</td><td class="r">' + m(x.transport) + '</td></tr>' : '') +
+        (x.other ? '<tr><td>' + esc(T_('totals.other')) + '</td><td class="r">' + m(x.other) + '</td></tr>' : '') +
         '<tr><td>' + esc(T_('totals.sell')) + '</td><td class="r">' + m(x.sellSubtotal) + '</td></tr>' +
         (x.discount ? '<tr><td>' + esc(T_('totals.discount')) + '</td><td class="r">− ' + m(x.discount) + '</td></tr>' : '') +
         '<tr><td>' + esc(T_('totals.taxable')) + '</td><td class="r">' + m(x.taxable) + '</td></tr>' +
@@ -2460,9 +2462,9 @@
   ACT.closeDoc = function () { var h = $('docview'); if (h) h.classList.remove('on'); document.body.style.overflow = ''; };
   ACT.doPrint = function () { window.print(); };
   var PDF_LABELS = {
-    fr: { quote: 'DEVIS', date: 'Date', valid: "Valable jusqu'au", client: 'Client', designation: 'Désignation', qty: 'Qté', unit: 'Unité', unitPrice: 'P.U. HT', total: 'Total HT', subtotal: 'Sous-total HT', taxable: 'Total HT', discount: 'Remise', vat: 'TVA', totalTTC: 'TOTAL TTC', deposit: 'Acompte', balance: 'Solde', conditions: 'Conditions', bank: 'Banque', project: 'Projet' },
-    en: { quote: 'QUOTE', date: 'Date', valid: 'Valid until', client: 'Client', designation: 'Description', qty: 'Qty', unit: 'Unit', unitPrice: 'Unit price', total: 'Total', subtotal: 'Subtotal', taxable: 'Total excl. tax', discount: 'Discount', vat: 'VAT', totalTTC: 'TOTAL', deposit: 'Deposit', balance: 'Balance', conditions: 'Terms', bank: 'Bank', project: 'Project' },
-    ar: { quote: 'عرض سعر', date: 'التاريخ', valid: 'صالح حتى', client: 'العميل', designation: 'البيان', qty: 'الكمية', unit: 'الوحدة', unitPrice: 'الثمن ف.ض', total: 'المجموع ف.ض', subtotal: 'المجموع الفرعي ف.ض', taxable: 'المجموع ف.ض', discount: 'تخفيض', vat: 'الضريبة', totalTTC: 'المجموع مع الضريبة', deposit: 'تسبيق', balance: 'الباقي', conditions: 'الشروط', bank: 'البنك', project: 'المشروع' }
+    fr: { quote: 'DEVIS', date: 'Date', valid: "Valable jusqu'au", client: 'Client', designation: 'Désignation', qty: 'Qté', unit: 'Unité', unitPrice: 'P.U. HT', total: 'Total HT', subtotal: 'Sous-total HT', taxable: 'Total HT', discount: 'Remise', vat: 'TVA', totalTTC: 'TOTAL TTC', deposit: 'Acompte', balance: 'Solde', conditions: 'Conditions', bank: 'Banque', project: 'Projet', transport: 'Transport', other: 'Frais divers' },
+    en: { quote: 'QUOTE', date: 'Date', valid: 'Valid until', client: 'Client', designation: 'Description', qty: 'Qty', unit: 'Unit', unitPrice: 'Unit price', total: 'Total', subtotal: 'Subtotal', taxable: 'Total excl. tax', discount: 'Discount', vat: 'VAT', totalTTC: 'TOTAL', deposit: 'Deposit', balance: 'Balance', conditions: 'Terms', bank: 'Bank', project: 'Project', transport: 'Transport', other: 'Other expenses' },
+    ar: { quote: 'عرض سعر', date: 'التاريخ', valid: 'صالح حتى', client: 'العميل', designation: 'البيان', qty: 'الكمية', unit: 'الوحدة', unitPrice: 'الثمن ف.ض', total: 'المجموع ف.ض', subtotal: 'المجموع الفرعي ف.ض', taxable: 'المجموع ف.ض', discount: 'تخفيض', vat: 'الضريبة', totalTTC: 'المجموع مع الضريبة', deposit: 'تسبيق', balance: 'الباقي', conditions: 'الشروط', bank: 'البنك', project: 'المشروع', transport: 'النقل', other: 'مصاريف متنوعة' }
   };
   function frDate(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || ''); }
   /* jamais de « Date : » vide : date du devis, sinon date de création, sinon aujourd'hui */
