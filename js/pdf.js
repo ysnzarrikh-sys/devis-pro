@@ -192,7 +192,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
         cp = s.charCodeAt(i);
         t += isAr(cp) ? AR.adv1000(AR.gid(cp)) : (W[s.charAt(i)] == null ? 556 : W[s.charAt(i)]);
       }
-      return t * size * AR_SIZE / 1000;
+      return t * size / 1000;
     }
     var t2 = 0, c;
     for (var j = 0; j < s.length; j++) { c = W[s.charAt(j)]; t2 += (c == null ? 556 : c); }
