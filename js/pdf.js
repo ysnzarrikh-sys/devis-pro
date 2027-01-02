@@ -222,6 +222,12 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     var s = groupThousands(parts[0]) + dsep().d + parts[1];
     return (neg ? '-' : '') + s + ' ' + (cur || 'DH');
   }
+  /* مبلغ طويل : كنصغرو حتى يدخل فالخانة بدل ما نتركو يتراكب */
+  function fitSize(txt, maxW, base) {
+    var s = base;
+    while (s > 5.5 && tw(txt, s) > maxW) s -= 0.4;
+    return s;
+  }
   /* الكمية : نفس الفاصلة، بلا صفرين زايدين */
   function qtyFmt(q) {
     var n = Number(q);
@@ -625,8 +631,10 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
         doc.text(clip(desc[0] || '', 9, cols.qty - cols.des - 8), cols.des + 4, y, 9);
         doc.textRight(qtyFmt(it.qty), cols.qty + 26, y, 9);
         doc.text(String(it.unit || ''), cols.unit, y, 9);
-        doc.textRight(money(it.unitPrice, cur), cols.pu + 38, y, 9);
-        doc.textRight(money(it.total, cur), cols.tot, y, 9);
+        var puTxt = money(it.unitPrice, cur), totTxt = money(it.total, cur);
+        var puMax = cols.pu + 38 - (cols.unit + 2), totMax = cols.tot - (cols.pu + 38) - 4;
+        doc.textRight(puTxt, cols.pu + 38, y, fitSize(puTxt, puMax, 9));
+        doc.textRight(totTxt, cols.tot, y, fitSize(totTxt, totMax, 9));
         y -= step(desc[0] || '', 12);
         for (var i = 1; i < desc.length; i++) { doc.text(clip(desc[i], 8.5, cols.qty - cols.des - 8), cols.des + 4, y, 8.5); y -= step(desc[i], 11); }
       });
