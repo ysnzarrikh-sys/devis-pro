@@ -1903,7 +1903,7 @@
     setTabs('quotes');
     var list = invoices().slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
     var total = 0, paid = 0;
-    list.forEach(function (v) { var t = invTotals(v); total += t.x.totalInclTax; paid += t.paid; });
+    list.forEach(function (v) { var t = invTotals(v), sg = v.kind === 'credit' ? -1 : 1; total += sg * t.x.totalInclTax; paid += t.paid; });
     setTop({ title: t('inv.title'), sub: list.length + ' · ' + C.money(total, lang(), (S.company && S.company.currency) || 'MAD'), back: true });
     var h = '<div class="kpis">' +
       '<div class="kpi"><div class="lbl">' + esc(t('inv.billed')) + '</div><div class="val">' + money(total) + '</div></div>' +
