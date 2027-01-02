@@ -2435,6 +2435,7 @@
       document.body.appendChild(host);
     }
     host.innerHTML = '<div class="docbar"><button class="btn sm" data-act="doPrint">' + ic('print', 17) + ' ' + esc(t('pdf.print')) + '</button>' +
+      '<button class="btn sm ghost" data-act="pdfDownload" data-id="' + q.id + '">' + esc(t('pdf.download')) + '</button>' +
       '<button class="btn sm ghost" data-act="shareDoc" data-id="' + q.id + '">' + ic('share', 17) + '</button>' +
       '<button class="btn sm ghost" data-act="closeDoc">' + ic('x', 17) + '</button></div>' +
       '<div class="doccwrap">' + buildDoc(q) + '</div>';
@@ -2463,7 +2464,8 @@
   }
   function creditTerms(q, lg) {
     var n = q.creditOfNumber || '';
-    if (lg === 'ar') return 'إشعار دائن صادر عن إلغاء كلي أو جزئي للفاتورة ' + n + ' . المبلغ يُخصم من الأداء الموالي أو يُرجع للعميل.';
+    /* en arabe le numéro latin au milieu de la phrase casse l'ordre bidi : il figure déjà dans la ligne de référence */
+    if (lg === 'ar') return 'إشعار دائن صادر عن إلغاء كلي أو جزئي للفاتورة المذكورة أعلاه. المبلغ يُخصم من الأداء الموالي أو يُرجع للعميل.';
     if (lg === 'en') return 'Credit note issued for the full or partial cancellation of invoice ' + n + '. The amount is deducted from the next payment or refunded to the client.';
     return 'Avoir émis en annulation totale ou partielle de la facture ' + n + '. Montant à déduire du prochain règlement ou à rembourser au client.';
   }
