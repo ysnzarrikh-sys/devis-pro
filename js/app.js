@@ -1720,7 +1720,14 @@
     return pre + String(n + 1).padStart(3, '0');
   }
   function paidOf(inv) { return (inv.payments || []).reduce(function (a, p) { return a + (Number(p.amount) || 0); }, 0); }
-  function invTotals(inv) { var x = quoteTotal(inv); var paid = paidOf(inv); return { x: x, paid: paid, due: Math.round((x.totalInclTax - paid) * 100) / 100 }; }
+  function creditsOf(invId) {
+    return invoices().reduce(function (a, v) { return (v.kind === 'credit' && v.creditOf === invId) ? a + quoteTotal(v).totalInclTax : a; }, 0);
+  }
+  function invTotals(inv) {
+    var x = quoteTotal(inv), paid = paidOf(inv);
+    var cr = inv.kind === 'credit' ? 0 : creditsOf(inv.id);
+    return { x: x, paid: paid, credit: cr, due: Math.round((x.totalInclTax - paid - cr) * 100) / 100 };
+  }
   function invStatus(inv) {
     var t = invTotals(inv);
     if (t.paid <= 0.009) return inv.status === 'sent' ? 'sent' : 'draft';
@@ -1821,11 +1828,12 @@
     var due = 0, paid = 0, tot = 0;
     var rows = list.map(function (v) {
       var tv = invTotals(v), sg = v.kind === 'credit' ? -1 : 1;
-      due += sg * tv.due; paid += tv.paid; tot += sg * tv.x.totalInclTax;
+      var gross = Math.round((tv.x.totalInclTax - tv.paid) * 100) / 100;
+      due += sg * gross; paid += tv.paid; tot += sg * tv.x.totalInclTax;
       var n = daysLate(v);
       return '<div class="item" style="padding:9px 0"><div class="grow"><div class="t">' + esc(v.number) + '</div>' +
         '<div class="s">' + dLabel(v.date) + (v.dueDate ? ' · ' + esc(t('inv.dueDate')) + ' ' + dLabel(v.dueDate) : '') + (n ? ' · ' + esc(t('inv.late') + ' ' + n + ' ' + (n === 1 ? t('inv.day') : t('inv.days'))) : '') + '</div></div>' +
-        '<div style="text-align:end"><div class="amt">' + (sg < 0 ? '-' : '') + money(tv.due) + '</div><div class="s muted">' + (sg < 0 ? '-' : '') + money(tv.x.totalInclTax) + '</div></div></div>';
+        '<div style="text-align:end"><div class="amt">' + (sg < 0 ? '-' : '') + money(gross) + '</div><div class="s muted">' + (sg < 0 ? '-' : '') + money(tv.x.totalInclTax) + '</div></div></div>';
     }).join('');
     sheet('<div class="row between" style="margin-bottom:10px"><h3 style="margin:0">' + esc(t('inv.statement')) + ' · ' + esc(cu.company || cu.name || '') + '</h3>' +
       '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
