@@ -604,8 +604,19 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
 
     /* bloc document */
     doc.text(clip((L.quote || 'DEVIS') + ' ' + (d.number || ''), 13, 190), right - 190, y, 13, true);
-    doc.textRight((L.date || 'Date') + (RTL ? ':' : ' : ') + (d.date || ''), right, y - 15, 8.5);
-    if (d.validUntil) doc.textRight((L.valid || 'Valable jusqu\'au') + (RTL ? ':' : ' : ') + d.validUntil, right, y - 27, 8.5);
+    if (RTL) {
+      /* arabe : libellé collé aux deux-points à droite, valeur à sa gauche (mesure du moteur) */
+      var rp = function (lab, val, yy, sz) {
+        var t = lab + ':';
+        doc.textRight(t, right, yy, sz);
+        if (val) doc.textRight(String(val), right - measureW(t, sz, false) - 8, yy, sz);
+      };
+      rp(L.date || 'Date', d.date || '', y - 15, 8.5);
+      if (d.validUntil) rp(L.valid || 'Valable jusqu\'au', d.validUntil, y - 27, 8.5);
+    } else {
+      doc.textRight((L.date || 'Date') + ' : ' + (d.date || ''), right, y - 15, 8.5);
+      if (d.validUntil) doc.textRight((L.valid || 'Valable jusqu\'au') + ' : ' + d.validUntil, right, y - 27, 8.5);
+    }
     if (d.status) doc.textRight(d.status, right, y - 39, 8.5);
     if (d.ref) doc.textRight(d.ref, right, y - 51, 8.5);
 
@@ -630,8 +641,13 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     });
     if (d.project) {
       y -= step(prevTxt, 13);
-      var pline = (L.project || 'Projet') + (RTL ? ':' : ' : ') + d.project;
-      if (RTL) doc.textRight(clip(pline, 9, 400), right, y, 9); else doc.text(clip(pline, 9, 400), m, y, 9);
+      if (RTL) {
+        var lab2 = (L.project || 'Projet') + ':';
+        doc.textRight(lab2, right, y, 9);
+        doc.textRight(clip(d.project, 9, 400 - measureW(lab2, 9, false)), right - measureW(lab2, 9, false) - 8, y, 9);
+      } else {
+        doc.text(clip((L.project || 'Projet') + ' : ' + d.project, 9, 400), m, y, 9);
+      }
       prevTxt = d.project;
     }
 
