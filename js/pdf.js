@@ -553,6 +553,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     var L = d.labels || {};
     var cur = d.currency || 'DH';
     DOC_LANG = (d && d.lang) || 'fr';
+    var RTL = DOC_LANG === 'ar';
     var doc = new Doc();
     doc.newPage();
     var m = 42, right = A4.w - m, y = A4.h - 46;
@@ -598,13 +599,18 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
       if (v) clLines.push({ t: v, sz: 9 });
     });
     var prevTxt = L.client || 'Client';
-    doc.text(clip(prevTxt, 8, 200), m, y, 8);
+    if (RTL) doc.textRight(clip(prevTxt, 8, 200), right, y, 8); else doc.text(clip(prevTxt, 8, 200), m, y, 8);
     clLines.forEach(function (ln) {
       y -= step(prevTxt, 12);
-      doc.text(clip(ln.t, ln.sz, 260), m, y, ln.sz, ln.bold);
+      if (RTL) doc.textRight(clip(ln.t, ln.sz, 260), right, y, ln.sz, ln.bold); else doc.text(clip(ln.t, ln.sz, 260), m, y, ln.sz, ln.bold);
       prevTxt = ln.t;
     });
-    if (d.project) { y -= step(prevTxt, 13); doc.text(clip((L.project || 'Projet') + ' : ' + d.project, 9, 400), m, y, 9); prevTxt = d.project; }
+    if (d.project) {
+      y -= step(prevTxt, 13);
+      var pline = (L.project || 'Projet') + ' : ' + d.project;
+      if (RTL) doc.textRight(clip(pline, 9, 400), right, y, 9); else doc.text(clip(pline, 9, 400), m, y, 9);
+      prevTxt = d.project;
+    }
 
     /* tableau */
     y -= 22;
@@ -674,13 +680,16 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
       });
     }
     /* pied : banque + page */
-    var foot = [co.bank ? (L.bank || 'Banque') + ' : ' + co.bank : '', co.name || ''].filter(Boolean).join('  ·  ');
+    var foot = RTL
+      ? [co.bank ? (L.bank || 'البنك') + ' : ' + co.bank : '', co.name || ''].filter(Boolean).join('   ')
+      : [co.bank ? (L.bank || 'Banque') + ' : ' + co.bank : '', co.name || ''].filter(Boolean).join('  ·  ');
+    if (RTL) foot = co.bank ? (L.bank || 'البنك') + ' : ' + co.bank : (co.name || '');
     doc.pages.forEach(function (p, i) {
       if (foot) { /* écrit sur la dernière page seulement */ }
     });
     if (foot) {
       doc.line(m, 56, right, 56, 0.5);
-      doc.text(clip(foot, 7.5, right - m), m, 46, 7.5);
+      if (RTL) doc.textRight(clip(foot, 7.5, right - m), right, 46, 7.5); else doc.text(clip(foot, 7.5, right - m), m, 46, 7.5);
     }
     doc.textRight('1 / ' + doc.pages.length, right, 30, 7.5);
 

@@ -2438,7 +2438,7 @@
       company: { name: co.name || '', legal: co.rc || '', ice: co.ice || '', if: co.if || '', patente: co.patente || '', cnss: co.cnss || '', address: co.address || '', city: co.city || '', phone: co.phone || '', email: co.email || '', bank: co.bank || '' },
       client: cu,
       number: q.number || '', date: pdfDate(q), validUntil: q.kind === 'credit' ? '' : (q.validUntil ? frDate(q.validUntil) : addDays(q.date || iso(), co.validityDays || 30)),
-      status: t('status.' + (q.status || 'draft')),
+      status: ((window.DPI18N && DPI18N[lg] && DPI18N[lg]['status.' + (q.status || 'draft')]) || t('status.' + (q.status || 'draft'))),
       project: q.title || '',
       sections: sections, totals: x,
       terms: q.kind === 'credit' ? creditTerms(q, lg) : ((co.terms && (co.terms[lg] || co.terms.fr)) || ''),
