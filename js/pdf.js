@@ -604,8 +604,8 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
 
     /* bloc document */
     doc.text(clip((L.quote || 'DEVIS') + ' ' + (d.number || ''), 13, 190), right - 190, y, 13, true);
-    doc.textRight((L.date || 'Date') + ' : ' + (d.date || ''), right, y - 15, 8.5);
-    if (d.validUntil) doc.textRight((L.valid || 'Valable jusqu\'au') + ' : ' + d.validUntil, right, y - 27, 8.5);
+    doc.textRight((L.date || 'Date') + (RTL ? ':' : ' : ') + (d.date || ''), right, y - 15, 8.5);
+    if (d.validUntil) doc.textRight((L.valid || 'Valable jusqu\'au') + (RTL ? ':' : ' : ') + d.validUntil, right, y - 27, 8.5);
     if (d.status) doc.textRight(d.status, right, y - 39, 8.5);
     if (d.ref) doc.textRight(d.ref, right, y - 51, 8.5);
 
@@ -630,7 +630,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     });
     if (d.project) {
       y -= step(prevTxt, 13);
-      var pline = (L.project || 'Projet') + ' : ' + d.project;
+      var pline = (L.project || 'Projet') + (RTL ? ':' : ' : ') + d.project;
       if (RTL) doc.textRight(clip(pline, 9, 400), right, y, 9); else doc.text(clip(pline, 9, 400), m, y, 9);
       prevTxt = d.project;
     }
@@ -638,19 +638,23 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     /* tableau */
     y -= 22;
     var cols = { des: m, qty: 360, unit: 395, pu: 450, tot: right };
-    /* en arabe on miroite le tableau : description à droite, chiffres vers la gauche */
-    function mx(x) { return right + m - x; }
-    function cell(txt, xRight, sz, bold, align) {
-      if (!RTL) { if (align === 'r') doc.textRight(txt, xRight, y, sz, bold); else doc.text(txt, xRight, y, sz, bold); return; }
-      if (align === 'r') doc.text(txt, mx(xRight), y, sz, bold); else doc.textRight(txt, mx(xRight), y, sz, bold);
-    }
+    /* colonnes explicites en arabe : total à gauche, puis PU, unité, quantité, description à droite */
+    var rc = { tot: m, pu: m + 110, unit: m + 205, qty: m + 305, des: right - 4, desW: (right - 4) - (m + 315) };
     function header() {
       doc.rect(m, y - 6, right - m, 17, 0.92);
-      cell(L.designation || 'Désignation', cols.des + 4, 8.5, true, 'l');
-      cell(L.qty || 'Qté', cols.qty + 26, 8.5, true, 'r');
-      cell(L.unit || 'Unité', cols.unit, 8.5, true, 'l');
-      cell(L.unitPrice || 'P.U. HT', cols.pu + 38, 8.5, true, 'r');
-      cell(L.total || 'Total HT', cols.tot, 8.5, true, 'r');
+      if (RTL) {
+        doc.text(L.total || 'Total HT', rc.tot, y, 8.5, true);
+        doc.text(L.unitPrice || 'P.U. HT', rc.pu, y, 8.5, true);
+        doc.text(L.unit || 'Unité', rc.unit, y, 8.5, true);
+        doc.textRight(L.qty || 'Qté', rc.qty, y, 8.5, true);
+        doc.textRight(L.designation || 'Désignation', rc.des, y, 8.5, true);
+      } else {
+        doc.text(L.designation || 'Désignation', cols.des + 4, y, 8.5, true);
+        doc.textRight(L.qty || 'Qté', cols.qty + 26, y, 8.5, true);
+        doc.text(L.unit || 'Unité', cols.unit, y, 8.5, true);
+        doc.textRight(L.unitPrice || 'P.U. HT', cols.pu + 38, y, 8.5, true);
+        doc.textRight(L.total || 'Total HT', cols.tot, y, 8.5, true);
+      }
       y -= 18;
     }
     header();
@@ -663,16 +667,27 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
       }
       (sec.items || []).forEach(function (it) {
         if (y < 90) { doc.newPage(); y = A4.h - 60; header(); }
-        var desc = wrap(it.desc || '', 9, cols.qty - cols.des - 8);
-        cell(clip(desc[0] || '', 9, cols.qty - cols.des - 8), cols.des + 4, 9, false, 'l');
-        cell(qtyFmt(it.qty), cols.qty + 26, 9, false, 'r');
-        cell(String(it.unit || ''), cols.unit, 9, false, 'l');
+        var descW = RTL ? rc.desW : (cols.qty - cols.des - 8);
+        var desc = wrap(it.desc || '', 9, descW);
         var puTxt = money(it.unitPrice, cur), totTxt = money(it.total, cur);
-        var puMax = cols.pu + 38 - (cols.unit + 2), totMax = cols.tot - (cols.pu + 38) - 4;
-        cell(puTxt, cols.pu + 38, fitSize(puTxt, puMax, 9), false, 'r');
-        cell(totTxt, cols.tot, fitSize(totTxt, totMax, 9), false, 'r');
+        if (RTL) {
+          doc.textRight(clip(desc[0] || '', 9, descW), rc.des, y, 9);
+          doc.textRight(qtyFmt(it.qty), rc.qty, y, 9);
+          doc.text(String(it.unit || '').replace(/م²/g, '²م'), rc.unit, y, 9);
+          doc.text(puTxt, rc.pu, y, fitSize(puTxt, rc.unit - rc.pu - 6, 9));
+          doc.text(totTxt, rc.tot, y, fitSize(totTxt, rc.pu - rc.tot - 6, 9));
+        } else {
+          doc.text(clip(desc[0] || '', 9, descW), cols.des + 4, y, 9);
+          doc.textRight(qtyFmt(it.qty), cols.qty + 26, y, 9);
+          doc.text(String(it.unit || ''), cols.unit, y, 9);
+          doc.textRight(puTxt, cols.pu + 38, y, fitSize(puTxt, cols.pu + 38 - (cols.unit + 2), 9));
+          doc.textRight(totTxt, cols.tot, y, fitSize(totTxt, cols.tot - (cols.pu + 38) - 4, 9));
+        }
         y -= step(desc[0] || '', 12);
-        for (var i = 1; i < desc.length; i++) { cell(clip(desc[i], 8.5, cols.qty - cols.des - 8), cols.des + 4, 8.5, false, 'l'); y -= step(desc[i], 11); }
+        for (var i = 1; i < desc.length; i++) {
+          if (RTL) doc.textRight(clip(desc[i], 8.5, descW), rc.des, y, 8.5); else doc.text(clip(desc[i], 8.5, descW), cols.des + 4, y, 8.5);
+          y -= step(desc[i], 11);
+        }
       });
     });
     doc.line(m, y + 4, right, y + 4, 0.6);
@@ -718,7 +733,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     var foot = RTL
       ? [co.bank ? (L.bank || 'البنك') + ' : ' + co.bank : '', co.name || ''].filter(Boolean).join('   ')
       : [co.bank ? (L.bank || 'Banque') + ' : ' + co.bank : '', co.name || ''].filter(Boolean).join('  ·  ');
-    if (RTL) foot = co.bank ? (L.bank || 'البنك') + ' : ' + co.bank : (co.name || '');
+    if (RTL) foot = co.bank ? (L.bank || 'البنك') + ':' + co.bank : (co.name || '');
     doc.pages.forEach(function (p, i) {
       if (foot) { /* écrit sur la dernière page seulement */ }
     });
