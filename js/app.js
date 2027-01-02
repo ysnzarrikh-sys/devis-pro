@@ -2253,7 +2253,7 @@
       project: q.title || '',
       sections: sections, totals: x,
       terms: (co.terms && (co.terms[lg] || co.terms.fr)) || '',
-      labels: PDF_LABELS[lg], currency: 'DH'
+      labels: PDF_LABELS[lg], currency: 'DH', lang: lg
     };
     try {
       var bytes = DP_PDF.quotePdf(data);

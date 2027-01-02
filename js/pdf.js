@@ -211,10 +211,24 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
       .replace(/[^\x00-\xFF]/g, '?');
   }
   function num(n) { return (Math.round((Number(n) || 0) * 100) / 100).toFixed(2); }
+  /* لغة الوثيقة : الفاصلة العشرية كتتبع لغة الفاتورة (fr/ar: 1 234,56 — en: 1,234.56) */
+  var DOC_LANG = 'fr';
+  function dsep() { return DOC_LANG === 'en' ? { d: '.', g: ',' } : { d: ',', g: ' ' }; }
+  function groupThousands(intPart) { return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, dsep().g); }
   function money(n, cur) {
     var v = Math.round((Number(n) || 0) * 100) / 100;
-    var s = (Math.abs(v) >= 1000 ? v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : v.toFixed(2));
-    return s + ' ' + (cur || 'DH');
+    var neg = v < 0;
+    var parts = Math.abs(v).toFixed(2).split('.');
+    var s = groupThousands(parts[0]) + dsep().d + parts[1];
+    return (neg ? '-' : '') + s + ' ' + (cur || 'DH');
+  }
+  /* الكمية : نفس الفاصلة، بلا صفرين زايدين */
+  function qtyFmt(q) {
+    var n = Number(q);
+    if (q === '' || q == null || !isFinite(n)) return String(q == null ? '' : q);
+    var s = String(Math.round(n * 1000) / 1000);
+    var parts = s.split('.');
+    return groupThousands(parts[0]) + (parts.length > 1 ? dsep().d + parts[1] : '');
   }
   function clip(s, size, maxW) {
     s = String(s == null ? '' : s);
@@ -532,6 +546,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
   function quotePdf(d) {
     var L = d.labels || {};
     var cur = d.currency || 'DH';
+    DOC_LANG = (d && d.lang) || 'fr';
     var doc = new Doc();
     doc.newPage();
     var m = 42, right = A4.w - m, y = A4.h - 46;
@@ -608,7 +623,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
         if (y < 90) { doc.newPage(); y = A4.h - 60; header(); }
         var desc = wrap(it.desc || '', 9, cols.qty - cols.des - 8);
         doc.text(clip(desc[0] || '', 9, cols.qty - cols.des - 8), cols.des + 4, y, 9);
-        doc.textRight(String(it.qty == null ? '' : it.qty), cols.qty + 26, y, 9);
+        doc.textRight(qtyFmt(it.qty), cols.qty + 26, y, 9);
         doc.text(String(it.unit || ''), cols.unit, y, 9);
         doc.textRight(money(it.unitPrice, cur), cols.pu + 38, y, 9);
         doc.textRight(money(it.total, cur), cols.tot, y, 9);
