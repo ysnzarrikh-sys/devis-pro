@@ -430,12 +430,26 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
           x = cx;
         }
       }
+      this.lastX = x;
       return;
     }
     this.cur.ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' Td (' + esc(s) + ') Tj ET');
+    this.lastX = x + tw(s, size);
   };
+  var _measDoc = null;
+  function measureW(s, size, bold) {
+    try {
+      if (!_measDoc) { _measDoc = new Doc(); _measDoc.newPage(); }
+      _measDoc.cur.ops.length = 0;
+      _measDoc.lastX = null;
+      _measDoc.text(s, 0, 100, size, bold);
+      var w = _measDoc.lastX;
+      if (isFinite(w) && w > 0) return w;
+    } catch (e) { }
+    return tw(s, size);
+  }
   Doc.prototype.textRight = function (s, xRight, y, size, bold) {
-    this.text(s, xRight - tw(s, size), y, size, bold);
+    this.text(s, xRight - measureW(s, size, bold), y, size, bold);
   };
   Doc.prototype.line = function (x1, y1, x2, y2, w) {
     this.cur.ops.push((w || 0.6) + ' w ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' m ' + x2.toFixed(2) + ' ' + y2.toFixed(2) + ' l S');
