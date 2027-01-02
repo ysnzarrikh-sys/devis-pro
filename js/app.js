@@ -148,7 +148,8 @@
     opts = opts || {};
     var back = opts.back ? '<button class="iconbtn ghost" data-act="back">' + ic('back', 21) + '</button>' : '';
     var right = opts.right || '';
-    topbar.innerHTML = back + '<div class="ttl">' + esc(opts.title || '') + (opts.sub ? '<span class="sub">' + esc(opts.sub) + '</span>' : '') + '</div>' + right;
+    /* العنوان فالهيدر = رابط للرئيسية (بلا ما يتبدل الشكل) */
+    topbar.innerHTML = back + '<button type="button" class="ttl" data-go="#/home" aria-label="' + esc(t('nav.home') || 'الرئيسية') + '">' + esc(opts.title || '') + (opts.sub ? '<span class="sub">' + esc(opts.sub) + '</span>' : '') + '</button>' + right;
   }
   function setTabs(active) {
     if (!S.account) { tabbar.hidden = true; return; }
