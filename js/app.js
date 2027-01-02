@@ -110,6 +110,11 @@
     S.quotes.forEach(function (q) { if (q.number && q.number.indexOf(pre) === 0) n = Math.max(n, Number(q.number.split('-')[2]) || 0); });
     return pre + String(n + 1).padStart(3, '0');
   }
+  function nextCreditNumber(inv) {
+    var base = (inv && inv.number ? inv.number : nextInvoiceNumber()) + '-AV', num = base, i = 2;
+    while (invoices().some(function (v) { return v.number === num; })) { num = base + '-' + i; i++; }
+    return num;
+  }
 
   /* ---------- icônes ---------- */
   function ic(name, size) {
@@ -1731,6 +1736,7 @@
     return d > 0 ? d : 0;
   }
   function lateBadge(v) {
+    if (v && v.kind === 'credit') return '';
     var n = daysLate(v);
     if (!n) return '';
     return '<span class="badge red" style="margin-inline-start:6px">' + esc(t('inv.late') + ' ' + n + ' ' + (n === 1 ? t('inv.day') : t('inv.days'))) + '</span>';
@@ -1794,17 +1800,32 @@
     var txt = (el ? el.value : '') + '\n\n' + (el2 ? el2.value : '');
     try { navigator.clipboard.writeText(txt); toast(t('inv.copied')); } catch (e) { toast(t('inv.copied')); }
   };
+  ACT.credit = function (b) {
+    var inv = invoice(b.getAttribute('data-id'));
+    if (!inv) return;
+    if (inv.kind === 'credit') { toast(t('inv.credit')); return; }
+    var cr = JSON.parse(JSON.stringify(inv));
+    cr.id = uid('inv'); cr.kind = 'credit'; cr.number = nextCreditNumber(inv);
+    cr.date = iso(); cr.dueDate = ''; cr.status = 'sent'; cr.payments = []; cr.history = [];
+    cr.creditOf = inv.id; cr.creditOfNumber = inv.number;
+    invoices().push(cr);
+    save();
+    toast(t('inv.creditCreated'));
+    go('#/invoice/' + cr.id);
+  };
+
   ACT.statement = function (b) {
     var cid = b.getAttribute('data-id');
     var cu = customer(cid) || {};
     var list = invoices().filter(function (v) { return v.customerId === cid; }).sort(function (a, b2) { return (a.date || '').localeCompare(b2.date || ''); });
     var due = 0, paid = 0, tot = 0;
     var rows = list.map(function (v) {
-      var tv = invTotals(v); due += tv.due; paid += tv.paid; tot += tv.x.totalInclTax;
+      var tv = invTotals(v), sg = v.kind === 'credit' ? -1 : 1;
+      due += sg * tv.due; paid += tv.paid; tot += sg * tv.x.totalInclTax;
       var n = daysLate(v);
       return '<div class="item" style="padding:9px 0"><div class="grow"><div class="t">' + esc(v.number) + '</div>' +
         '<div class="s">' + dLabel(v.date) + (v.dueDate ? ' · ' + esc(t('inv.dueDate')) + ' ' + dLabel(v.dueDate) : '') + (n ? ' · ' + esc(t('inv.late') + ' ' + n + ' ' + (n === 1 ? t('inv.day') : t('inv.days'))) : '') + '</div></div>' +
-        '<div style="text-align:end"><div class="amt">' + money(tv.due) + '</div><div class="s muted">' + money(tv.x.totalInclTax) + '</div></div></div>';
+        '<div style="text-align:end"><div class="amt">' + (sg < 0 ? '-' : '') + money(tv.due) + '</div><div class="s muted">' + (sg < 0 ? '-' : '') + money(tv.x.totalInclTax) + '</div></div></div>';
     }).join('');
     sheet('<div class="row between" style="margin-bottom:10px"><h3 style="margin:0">' + esc(t('inv.statement')) + ' · ' + esc(cu.company || cu.name || '') + '</h3>' +
       '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
@@ -1815,6 +1836,7 @@
   };
 
   function invStatusBadge(inv) {
+    if (inv.kind === 'credit') return '<span class="badge amber">' + esc(t('inv.credit')) + '</span>';
     var st = invStatus(inv);
     var cls = { draft: '', sent: 'blue', partial: 'amber', paid: 'green' }[st] || '';
     return '<span class="badge ' + cls + '">' + esc(t('inv.' + st)) + '</span>';
@@ -1893,8 +1915,8 @@
       h += '<div class="item" data-go="#/invoice/' + v.id + '">' +
         '<div class="av">' + esc((c ? (c.name || '?') : '?').slice(0, 1).toUpperCase()) + '</div>' +
         '<div class="grow"><div class="t">' + esc(v.number) + '</div>' +
-        '<div class="s" style="white-space:normal;overflow:visible;text-overflow:clip">' + esc(c ? (c.company || c.name) : '—') + ' · ' + dLabel(v.date) + (tv.due > 0.009 && !late ? ' · ' + esc(t('inv.due')) + ' ' + money(tv.due) : '') + '</div>' + (late ? '<div style="margin-top:5px">' + late + '</div>' : '') + '</div>' +
-        '<div style="text-align:end"><div class="amt">' + money(tv.x.totalInclTax) + '</div><div style="margin-top:3px">' + invStatusBadge(v) + '</div></div></div>';
+        '<div class="s" style="white-space:normal;overflow:visible;text-overflow:clip">' + esc(c ? (c.company || c.name) : '—') + ' · ' + dLabel(v.date) + (tv.due > 0.009 && !late && v.kind !== 'credit' ? ' · ' + esc(t('inv.due')) + ' ' + money(tv.due) : '') + '</div>' + (late ? '<div style="margin-top:5px">' + late + '</div>' : '') + '</div>' +
+        '<div style="text-align:end"><div class="amt">' + (v.kind === 'credit' ? '-' : '') + money(tv.x.totalInclTax) + '</div><div style="margin-top:3px">' + invStatusBadge(v) + '</div></div></div>';
     });
     view.innerHTML = h;
   }
@@ -1902,8 +1924,9 @@
     var v = invoice(id); if (!v) return go('#/quotes');
     setTabs('quotes');
     var tv = invTotals(v), c = customer(v.customerId);
-    setTop({ title: v.number, sub: c ? (c.company || c.name) : '', back: true, right: '<button class="iconbtn" data-act="remind" data-id="' + v.id + '">' + ic('bell', 19) + '</button><button class="iconbtn" data-act="pdf" data-id="' + v.id + '">' + ic('print', 19) + '</button>' });
-    var h = '<div class="card tight"><div class="row between"><b class="small">' + esc(t('inv.title')) + '</b>' + invBadge(v) + '</div>' +
+    setTop({ title: v.number, sub: c ? (c.company || c.name) : '', back: true, right: '<button class="iconbtn" data-act="credit" data-id="' + v.id + '">' + ic('doc', 19) + '</button><button class="iconbtn" data-act="remind" data-id="' + v.id + '">' + ic('bell', 19) + '</button><button class="iconbtn" data-act="pdf" data-id="' + v.id + '">' + ic('print', 19) + '</button>' });
+    var h = (v.kind === 'credit' && v.creditOfNumber ? '<div class="tiny muted" style="margin-bottom:6px">' + esc(t('inv.creditOf')) + ' ' + esc(v.creditOfNumber) + '</div>' : '') +
+      '<div class="card tight"><div class="row between"><b class="small">' + esc(t('inv.title')) + '</b>' + invBadge(v) + '</div>' +
       '<div class="grid2" style="margin-top:9px">' +
         '<label class="field" style="margin:0"><span>' + esc(t('quotes.date')) + '</span><input class="inp" type="date" data-inv="date" value="' + esc(v.date) + '"></label>' +
         '<label class="field" style="margin:0"><span>' + esc(t('inv.dueDate')) + '</span><input class="inp" type="date" data-inv="dueDate" value="' + esc(v.dueDate) + '"></label>' +
