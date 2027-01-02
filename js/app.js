@@ -1811,12 +1811,66 @@
     var inv = invoice(b.getAttribute('data-id'));
     if (!inv) return;
     if (inv.kind === 'credit') { toast(t('inv.credit')); return; }
+    creditSheet(inv);
+  };
+  function creditSheet(inv) {
+    var rows = '';
+    (inv.sections || []).forEach(function (sec) {
+      (sec.items || []).forEach(function (it) {
+        if (!String(it.desc || '').trim()) return;
+        var lt = C.lineTotals(it, inv.marginPct);
+        rows += '<div class="item"><input type="checkbox" class="chk" data-cr-line="' + it.id + '" checked style="margin:0 10px 0 0">' +
+          '<div class="grow"><div class="t" dir="auto">' + esc(it.desc) + '</div>' +
+          '<div class="s">' + esc(num(it.qty) + ' ' + t('unit.' + (it.unit || 'u')) + ' · ' + money(lt.total)) + '</div></div>' +
+          '<input class="inp qty" data-cr-qty="' + it.id + '" value="' + esc(num(it.qty)) + '" inputmode="decimal" style="width:72px;text-align:end">' +
+          '</div>';
+      });
+    });
+    sheet('<div class="row between" style="margin-bottom:12px"><h3 style="margin:0">' + esc(t('inv.credit')) + ' · ' + esc(inv.number) + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      '<div class="small muted" style="margin-bottom:10px">' + esc(t('inv.creditHint')) + '</div>' +
+      rows +
+      '<button class="btn full" style="margin-top:10px" data-act="makeCredit" data-id="' + inv.id + '">' + esc(t('inv.creditCreate')) + '</button>');
+  }
+  ACT.makeCredit = function (b) {
+    var inv = invoice(b.getAttribute('data-id')); if (!inv) return;
+    var picks = {};
+    document.querySelectorAll('[data-cr-line]').forEach(function (c) { picks[c.getAttribute('data-cr-line')] = c.checked; });
+    var qtys = {};
+    document.querySelectorAll('[data-cr-qty]').forEach(function (i) { qtys[i.getAttribute('data-cr-qty')] = i.value; });
+    var any = false, allSell = 0, pickSell = 0;
+    (inv.sections || []).forEach(function (sec) {
+      (sec.items || []).forEach(function (it) {
+        if (!String(it.desc || '').trim()) return;
+        allSell += C.lineTotals(it, inv.marginPct).total;
+      });
+    });
     var cr = JSON.parse(JSON.stringify(inv));
+    cr.sections = (cr.sections || []).map(function (sec) {
+      var items = (sec.items || []).filter(function (it) { return picks[it.id]; }).map(function (it) {
+        var q = moneyIn ? moneyIn(qtys[it.id]) : Number(String(qtys[it.id]).replace(',', '.'));
+        if (!isFinite(q) || q <= 0) q = num(it.qty);
+        q = Math.min(q, num(it.qty));
+        any = true;
+        pickSell += C.lineTotals(Object.assign({}, it, { qty: q }), inv.marginPct).total;
+        return Object.assign({}, it, { qty: q });
+      });
+      return { id: sec.id, title: sec.title, items: items };
+    }).filter(function (sec) { return sec.items.length; });
+    if (!any) return toast(t('inv.errNoLines'));
     cr.id = uid('inv'); cr.kind = 'credit'; cr.number = nextCreditNumber(inv);
     cr.date = iso(); cr.dueDate = ''; cr.status = 'credit'; cr.payments = []; cr.history = [];
     cr.creditOf = inv.id; cr.creditOfNumber = inv.number;
+    cr.depositPct = 0;
+    /* transport et frais divers du devis sont refacturés au prorata des lignes créditées */
+    var share = allSell > 0 ? Math.min(1, pickSell / allSell) : 1;
+    if (share < 1) {
+      cr.transport = Math.round(num(inv.transport) * share * 100) / 100;
+      cr.otherExpenses = Math.round(num(inv.otherExpenses) * share * 100) / 100;
+    }
     invoices().push(cr);
     save();
+    closeSheet();
     toast(t('inv.creditCreated'));
     go('#/invoice/' + cr.id);
   };
