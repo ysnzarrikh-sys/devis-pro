@@ -2003,7 +2003,7 @@
     var year = String(new Date().getFullYear());
     var rows = vatRows(year);
     var sep = ';';
-    var lines = [[t('vat.month'), t('vat.ht'), t('vat.vat'), t('vat.ttc'), 'Devises'].join(sep)];
+    var lines = [[t('vat.month'), t('vat.ht'), t('vat.vat'), t('vat.ttc'), t('vat.currency')].join(sep)];
     rows.forEach(function (r) {
       lines.push([monthLabel(r.m), C.money(r.ht, 'en', 'MAD').replace(/[^0-9.-]/g, ''), C.money(r.vat, 'en', 'MAD').replace(/[^0-9.-]/g, ''), C.money(r.ttc, 'en', 'MAD').replace(/[^0-9.-]/g, ''), (S.company && S.company.currency) || 'MAD'].join(sep));
     });
