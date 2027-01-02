@@ -659,8 +659,11 @@
   });
 
   D.fr['pdf.download'] = 'Télécharger le PDF';
+  D.fr['vat.title'] = 'TVA'; D.fr['vat.ht'] = 'Total HT'; D.fr['vat.vat'] = 'TVA collectée'; D.fr['vat.ttc'] = 'Total TTC'; D.fr['vat.month'] = 'Mois'; D.fr['vat.empty'] = 'Aucune facture cette année.'; D.fr['vat.note'] = 'Les avoirs sont déduits. Chiffres calculés depuis vos factures, à vérifier avec votre comptable avant déclaration.'; D.fr['vat.exported'] = 'CSV exporté';
   D.ar['pdf.download'] = 'تحميل PDF';
+  D.ar['vat.title'] = 'الضريبة'; D.ar['vat.ht'] = 'المجموع ف.ض'; D.ar['vat.vat'] = 'الضريبة المحصلة'; D.ar['vat.ttc'] = 'المجموع مع الضريبة'; D.ar['vat.month'] = 'الشهر'; D.ar['vat.empty'] = 'ما كاينة حتى فاتورة هاد العام.'; D.ar['vat.note'] = 'الإشعارات الدائنة كتتخصم. الأرقام محسوبة من الفواتير ديالك، تحقق منها مع المحاسب قبل التصريح.'; D.ar['vat.exported'] = 'تصدر CSV';
   D.en['pdf.download'] = 'Download PDF';
+  D.en['vat.title'] = 'VAT'; D.en['vat.ht'] = 'Total excl. tax'; D.en['vat.vat'] = 'VAT collected'; D.en['vat.ttc'] = 'Total incl. tax'; D.en['vat.month'] = 'Month'; D.en['vat.empty'] = 'No invoice this year.'; D.en['vat.note'] = 'Credit notes are deducted. Figures are computed from your invoices; check them with your accountant before filing.'; D.en['vat.exported'] = 'CSV exported';
   D.fr['demo.badge'] = 'EXEMPLE';
   D.fr['demo.note'] = 'Ces données sont un exemple pour voir comment l\'application marche. Elles ne sont ni comptées ni synchronisées.';
   D.fr['demo.clear'] = 'Supprimer l\'exemple';

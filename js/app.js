@@ -1962,12 +1962,65 @@
     toast(t('inv.created'));
     go('#/invoice/' + inv.id);
   };
+  function vatRows(year) {
+    var months = {};
+    invoices().forEach(function (v) {
+      var d = String(v.date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}/.test(d)) return;
+      if (year && d.slice(0, 4) !== String(year)) return;
+      var x = C.quoteTotals(v), sg = v.kind === 'credit' ? -1 : 1;
+      var k = d.slice(0, 7);
+      var r = months[k] || (months[k] = { m: k, ht: 0, vat: 0, ttc: 0, n: 0 });
+      r.ht += sg * x.sellSubtotal; r.vat += sg * x.vat; r.ttc += sg * x.totalInclTax; r.n++;
+    });
+    return Object.keys(months).sort().map(function (k) { return months[k]; });
+  }
+  function monthLabel(m) {
+    try { return new Date(m + '-01T00:00:00').toLocaleDateString(lang() === 'ar' ? 'ar-MA' : lang(), { month: 'long', year: 'numeric' }); }
+    catch (e) { return m; }
+  }
+  function viewVat() {
+    setTabs('quotes');
+    var year = String(new Date().getFullYear());
+    var rows = vatRows(year), tHt = 0, tVat = 0, tTtc = 0;
+    rows.forEach(function (r) { tHt += r.ht; tVat += r.vat; tTtc += r.ttc; });
+    setTop({ title: t('vat.title'), sub: year, back: true, right: '<button class="iconbtn" data-act="vatCsv">' + ic('doc', 19) + '</button>' });
+    var h = '<div class="kpis">' +
+      '<div class="kpi"><div class="lbl">' + esc(t('vat.ht')) + '</div><div class="val">' + money(tHt) + '</div></div>' +
+      '<div class="kpi"><div class="lbl">' + esc(t('vat.vat')) + '</div><div class="val">' + money(tVat) + '</div></div>' +
+      '</div>' +
+      '<div class="card tight"><div class="row between"><b class="small">' + esc(t('vat.ttc')) + '</b><b>' + money(tTtc) + '</b></div></div>';
+    if (!rows.length) h += '<div class="empty">' + esc(t('vat.empty')) + '</div>';
+    rows.forEach(function (r) {
+      h += '<div class="item"><div class="grow"><div class="t">' + esc(monthLabel(r.m)) + '</div>' +
+        '<div class="s">' + esc(t('vat.ht')) + ' ' + money(r.ht) + ' · ' + esc(t('vat.vat')) + ' ' + money(r.vat) + '</div></div>' +
+        '<div style="text-align:end"><div class="amt">' + money(r.ttc) + '</div><div class="s muted">' + r.n + '</div></div></div>';
+    });
+    h += '<div class="tiny muted" style="margin-top:10px">' + esc(t('vat.note')) + '</div>';
+    view.innerHTML = h;
+  }
+  ACT.vatCsv = function () {
+    var year = String(new Date().getFullYear());
+    var rows = vatRows(year);
+    var sep = ';';
+    var lines = [[t('vat.month'), t('vat.ht'), t('vat.vat'), t('vat.ttc'), 'Devises'].join(sep)];
+    rows.forEach(function (r) {
+      lines.push([monthLabel(r.m), C.money(r.ht, 'en', 'MAD').replace(/[^0-9.-]/g, ''), C.money(r.vat, 'en', 'MAD').replace(/[^0-9.-]/g, ''), C.money(r.ttc, 'en', 'MAD').replace(/[^0-9.-]/g, ''), (S.company && S.company.currency) || 'MAD'].join(sep));
+    });
+    var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'tva-' + year + '.csv';
+    a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    toast(t('vat.exported'));
+  };
   function viewInvoices() {
     setTabs('quotes');
     var list = invoices().slice().sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
     var total = 0, paid = 0;
     list.forEach(function (v) { var t = invTotals(v), sg = v.kind === 'credit' ? -1 : 1; total += sg * t.x.totalInclTax; paid += t.paid; });
-    setTop({ title: t('inv.title'), sub: list.length + ' · ' + C.money(total, lang(), (S.company && S.company.currency) || 'MAD'), back: true });
+    setTop({ title: t('inv.title'), sub: list.length + ' · ' + C.money(total, lang(), (S.company && S.company.currency) || 'MAD'), back: true, right: '<button class="iconbtn" data-act="goVat">' + ic('doc', 19) + '</button>' });
+    ACT.goVat = ACT.goVat || function () { go('#/vat'); };
     var h = '<div class="kpis">' +
       '<div class="kpi"><div class="lbl">' + esc(t('inv.billed')) + '</div><div class="val">' + money(total) + '</div></div>' +
       '<div class="kpi"><div class="lbl">' + esc(t('inv.cashed')) + '</div><div class="val">' + money(paid) + '</div></div>' +
@@ -2707,6 +2760,7 @@
     if (h.indexOf('#/calc') === 0) return viewCalc();
     if (h.indexOf('#/assist') === 0) return viewAssist();
     if (h === '#/dash') return viewDash();
+    if (h === '#/vat') return viewVat();
     if (h === '#/invoices') return viewInvoices();
     if (h.indexOf('#/invoice/') === 0) return viewInvoice(h.slice(10));
     if (!S.company && h.indexOf('#/company') !== 0) { viewCompany(); return; }
