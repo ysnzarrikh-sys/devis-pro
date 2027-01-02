@@ -187,12 +187,21 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
   function tw(s, size) {
     s = String(s == null ? '' : s);
     if (hasAr(s) && AR) {
-      var t = 0, i, cp;
-      for (i = 0; i < s.length; i++) {
-        cp = s.charCodeAt(i);
-        t += isAr(cp) ? AR.adv1000(AR.gid(cp)) : (W[s.charAt(i)] == null ? 556 : W[s.charAt(i)]);
+      /* mesure réelle par canvas (même taille que le rendu) quand c'est possible */
+      try {
+        var mm = measureChars(s, size * AR_SIZE, AFF);
+        if (mm && mm.length) {
+          var mn = Infinity, mx = -Infinity;
+          for (var q = 0; q < mm.length; q++) { if (mm[q].x < mn) mn = mm[q].x; if (mm[q].x + mm[q].w > mx) mx = mm[q].x + mm[q].w; }
+          if (isFinite(mn) && mx > mn) return mx - mn;
+        }
+      } catch (e) { }
+      var t = 0, i, cp, shaped = shapeAr(s);
+      for (i = 0; i < shaped.length; i++) {
+        cp = shaped[i];
+        t += isAr(cp) ? AR.adv1000(AR.gid(cp)) : (W[String.fromCharCode(cp)] == null ? 556 : W[String.fromCharCode(cp)]);
       }
-      return t * size / 1000;
+      return t * size * AR_SIZE / 1000;
     }
     var t2 = 0, c;
     for (var j = 0; j < s.length; j++) { c = W[s.charAt(j)]; t2 += (c == null ? 556 : c); }
