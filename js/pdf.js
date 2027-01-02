@@ -615,13 +615,19 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     /* tableau */
     y -= 22;
     var cols = { des: m, qty: 360, unit: 395, pu: 450, tot: right };
+    /* en arabe on miroite le tableau : description à droite, chiffres vers la gauche */
+    function mx(x) { return right + m - x; }
+    function cell(txt, xRight, sz, bold, align) {
+      if (!RTL) { if (align === 'r') doc.textRight(txt, xRight, y, sz, bold); else doc.text(txt, xRight, y, sz, bold); return; }
+      if (align === 'r') doc.text(txt, mx(xRight), y, sz, bold); else doc.textRight(txt, mx(xRight), y, sz, bold);
+    }
     function header() {
       doc.rect(m, y - 6, right - m, 17, 0.92);
-      doc.text(L.designation || 'Désignation', cols.des + 4, y, 8.5, true);
-      doc.textRight(L.qty || 'Qté', cols.qty + 26, y, 8.5, true);
-      doc.text(L.unit || 'Unité', cols.unit, y, 8.5, true);
-      doc.textRight(L.unitPrice || 'P.U. HT', cols.pu + 38, y, 8.5, true);
-      doc.textRight(L.total || 'Total HT', cols.tot, y, 8.5, true);
+      cell(L.designation || 'Désignation', cols.des + 4, 8.5, true, 'l');
+      cell(L.qty || 'Qté', cols.qty + 26, 8.5, true, 'r');
+      cell(L.unit || 'Unité', cols.unit, 8.5, true, 'l');
+      cell(L.unitPrice || 'P.U. HT', cols.pu + 38, 8.5, true, 'r');
+      cell(L.total || 'Total HT', cols.tot, 8.5, true, 'r');
       y -= 18;
     }
     header();
@@ -629,21 +635,21 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     sections.forEach(function (sec) {
       if (sec.title) {
         if (y < 110) { doc.newPage(); y = A4.h - 60; header(); }
-        doc.text(clip(sec.title, 9.5, 300), m, y, 9.5, true);
+        if (RTL) doc.textRight(clip(sec.title, 9.5, 300), right, y, 9.5, true); else doc.text(clip(sec.title, 9.5, 300), m, y, 9.5, true);
         y -= step(sec.title, 14);
       }
       (sec.items || []).forEach(function (it) {
         if (y < 90) { doc.newPage(); y = A4.h - 60; header(); }
         var desc = wrap(it.desc || '', 9, cols.qty - cols.des - 8);
-        doc.text(clip(desc[0] || '', 9, cols.qty - cols.des - 8), cols.des + 4, y, 9);
-        doc.textRight(qtyFmt(it.qty), cols.qty + 26, y, 9);
-        doc.text(String(it.unit || ''), cols.unit, y, 9);
+        cell(clip(desc[0] || '', 9, cols.qty - cols.des - 8), cols.des + 4, 9, false, 'l');
+        cell(qtyFmt(it.qty), cols.qty + 26, 9, false, 'r');
+        cell(String(it.unit || ''), cols.unit, 9, false, 'l');
         var puTxt = money(it.unitPrice, cur), totTxt = money(it.total, cur);
         var puMax = cols.pu + 38 - (cols.unit + 2), totMax = cols.tot - (cols.pu + 38) - 4;
-        doc.textRight(puTxt, cols.pu + 38, y, fitSize(puTxt, puMax, 9));
-        doc.textRight(totTxt, cols.tot, y, fitSize(totTxt, totMax, 9));
+        cell(puTxt, cols.pu + 38, fitSize(puTxt, puMax, 9), false, 'r');
+        cell(totTxt, cols.tot, fitSize(totTxt, totMax, 9), false, 'r');
         y -= step(desc[0] || '', 12);
-        for (var i = 1; i < desc.length; i++) { doc.text(clip(desc[i], 8.5, cols.qty - cols.des - 8), cols.des + 4, y, 8.5); y -= step(desc[i], 11); }
+        for (var i = 1; i < desc.length; i++) { cell(clip(desc[i], 8.5, cols.qty - cols.des - 8), cols.des + 4, 8.5, false, 'l'); y -= step(desc[i], 11); }
       });
     });
     doc.line(m, y + 4, right, y + 4, 0.6);
@@ -662,8 +668,14 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     ].filter(Boolean);
     rows.forEach(function (r) {
       var strong = (r[0] === (L.totalTTC || 'TOTAL TTC'));
-      doc.text(clip(r[0], strong ? 11 : 9.5, 240), right - 260, y, strong ? 11 : 9.5, strong);
-      doc.textRight(r[1], right, y, strong ? 11 : 9.5, strong);
+      if (RTL) {
+        /* lecture de droite à gauche : libellé à droite, montant à sa gauche */
+        doc.textRight(clip(r[0], strong ? 11 : 9.5, 240), right, y, strong ? 11 : 9.5, strong);
+        doc.textRight(r[1], right - 190, y, strong ? 11 : 9.5, strong);
+      } else {
+        doc.text(clip(r[0], strong ? 11 : 9.5, 240), right - 260, y, strong ? 11 : 9.5, strong);
+        doc.textRight(r[1], right, y, strong ? 11 : 9.5, strong);
+      }
       y -= strong ? 17 : 13;
     });
 
@@ -671,7 +683,7 @@ var AR_LAM_ALEF={1570:65270,1571:65272,1573:65274,1575:65276};
     if (d.terms) {
       y -= 10;
       if (y < 120) { doc.newPage(); y = A4.h - 60; }
-      doc.text(L.conditions || 'Conditions', m, y, 9, true);
+      if (RTL) doc.textRight(L.conditions || 'Conditions', right, y, 9, true); else doc.text(L.conditions || 'Conditions', m, y, 9, true);
       y -= 13;
       wrap(d.terms, 8, right - m).forEach(function (ln) {
         if (y < 70) { doc.newPage(); y = A4.h - 60; }
