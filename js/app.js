@@ -120,6 +120,7 @@
       doc: '<path d="M6 2.8h7.5L19 8.3V21a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3.8a1 1 0 0 1 1-1z"/><path d="M13.2 3v5.3H18.7"/><path d="M8.6 13h6.8M8.6 17h4.6"/>',
       gear: '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 14H3.5a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 5.2 7.4l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.6V3.5a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.1a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
       plus: '<path d="M12 5v14M5 12h14"/>',
+      bell: '<path d="M18 16.5v-5a6 6 0 1 0-12 0v5l-1.6 2.4h15.2z"/><path d="M9.8 21.2a2.4 2.4 0 0 0 4.4 0"/>',
       back: '<path d="M15 5l-7 7 7 7"/>',
       chev: '<path d="M9 5l7 7-7 7"/>',
       trash: '<path d="M4 7h16M9 7V4.6h6V7M6.5 7l.9 13.4h9.2L17.5 7"/>',
@@ -610,6 +611,7 @@
       f('projectAddr', t('clients.projectAddr') + ' (' + t('common.optional') + ')', '') +
       '<div class="grid2">' + f('ice', t('clients.ice')) + '' + '</div>' +
       f('notes', t('clients.notes'), '') +
+      (id ? '<button class="btn ghost full" type="button" data-act="statement" data-id="' + id + '">' + esc(t('inv.statement')) + '</button>' : '') +
       '<button class="btn full" data-act="saveClient" data-id="' + esc(id || '') + '">' + esc(t('common.save')) + '</button>' +
       (id ? '<button class="btn full ghost" style="margin-top:8px" data-act="newQuoteFor" data-id="' + id + '">' + ic('doc', 18) + ' ' + esc(t('quotes.new')) + '</button>' : '') +
       (id ? '<button class="btn full danger" style="margin-top:8px" data-act="delClient" data-id="' + id + '">' + esc(t('common.delete')) + '</button>' : ''));
@@ -1720,10 +1722,102 @@
     if (t.due <= 0.009) return 'paid';
     return 'partial';
   }
+  /* ---------- التحصيل : التأخر، التذكير، كشف الحساب ---------- */
+  function daysLate(v) {
+    if (!v || !v.dueDate) return 0;
+    var tv; try { tv = invTotals(v); } catch (e) { return 0; }
+    if (!(tv.due > 0.009)) return 0;
+    var d = Math.floor((Date.parse(iso()) - Date.parse(v.dueDate)) / 86400000);
+    return d > 0 ? d : 0;
+  }
+  function lateBadge(v) {
+    var n = daysLate(v);
+    if (!n) return '';
+    return '<span class="badge red" style="margin-inline-start:6px">' + esc(t('inv.late') + ' ' + n + ' ' + (n === 1 ? t('inv.day') : t('inv.days'))) + '</span>';
+  }
+  function remindBody(v, lg) {
+    var cu = customer(v.customerId) || {}, co = S.company || {};
+    var tv = invTotals(v), cur = co.currency || 'MAD';
+    var amt = C.money(tv.due, lg, cur);
+    var who = cu.company || cu.name || '';
+    var n = daysLate(v);
+    if (lg === 'ar') {
+      return 'السلام عليكم ' + who + '،\n' +
+        'تذكير بخصوص الفاتورة ' + v.number + ' بمبلغ ' + amt + '، المستحق بتاريخ ' + dLabel(v.dueDate) +
+        (n ? ' (متأخرة بـ ' + n + ' ' + (n === 1 ? 'يوم' : (n >= 3 && n <= 10 ? 'أيام' : 'يوماً')) + ')' : '') + '.\n' +
+        'شكرا على تفهمكم.\n' + (co.name || '') + (co.phone ? ' · ' + co.phone : '');
+    }
+    if (lg === 'en') {
+      return 'Hello ' + who + ',\n' +
+        'A reminder about invoice ' + v.number + ' for ' + amt + ', due on ' + dLabel(v.dueDate) +
+        (n ? ' (overdue by ' + n + ' ' + (n === 1 ? 'day' : 'days') + ')' : '') + '.\n' +
+        'Thank you.\n' + (co.name || '') + (co.phone ? ' · ' + co.phone : '');
+    }
+    return 'Bonjour ' + who + ',\n' +
+      'Sauf erreur de notre part, la facture ' + v.number + ' d\'un montant de ' + amt + ', échue le ' + dLabel(v.dueDate) +
+      (n ? ' (en retard de ' + n + ' ' + (n === 1 ? 'jour' : 'jours') + ')' : '') + ', reste à régler.\n' +
+      'Merci de votre attention.\n' + (co.name || '') + (co.phone ? ' · ' + co.phone : '');
+  }
+  ACT.remind = function (b) {
+    var v = invoice(b.getAttribute('data-id')); if (!v) return;
+    var cu = customer(v.customerId) || {};
+    var fr = remindBody(v, 'fr'), ar = remindBody(v, 'ar');
+    sheet('<div class="row between" style="margin-bottom:10px"><h3 style="margin:0">' + esc(t('inv.remindTitle')) + ' · ' + esc(v.number) + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      '<div class="tiny muted" style="margin-bottom:10px">' + esc(t('inv.remindHint')) + '</div>' +
+      '<label class="field"><span>FR</span><textarea class="inp" id="remFr" rows="5" dir="ltr">' + esc(fr) + '</textarea></label>' +
+      '<label class="field"><span>AR</span><textarea class="inp" id="remAr" rows="5" dir="rtl">' + esc(ar) + '</textarea></label>' +
+      '<div class="row" style="gap:8px;margin-top:6px">' +
+        '<button class="btn grow" data-act="remindWa" data-id="' + v.id + '">WhatsApp</button>' +
+        '<button class="btn ghost grow" data-act="remindMail" data-id="' + v.id + '">' + esc(t('inv.email')) + '</button>' +
+        '<button class="btn ghost grow" data-act="remindCopy">' + esc(t('inv.copy')) + '</button>' +
+      '</div>');
+  };
+  ACT.remindWa = function (b) {
+    var v = invoice(b.getAttribute('data-id')); if (!v) return;
+    var cu = customer(v.customerId) || {};
+    var num = waNumber(cu.phone);
+    if (!num) return toast(t('wa.noPhone'));
+    var txt = remindBody(v, lang() === 'ar' ? 'ar' : (lang() === 'en' ? 'en' : 'fr'));
+    window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(txt), '_blank');
+  };
+  ACT.remindMail = function (b) {
+    var v = invoice(b.getAttribute('data-id')); if (!v) return;
+    var cu = customer(v.customerId) || {};
+    if (!cu.email) return toast(t('wa.noPhone'));
+    var txt = remindBody(v, lang() === 'ar' ? 'ar' : (lang() === 'en' ? 'en' : 'fr'));
+    var subj = (S.company && S.company.name ? S.company.name + ' · ' : '') + t('inv.remindTitle') + ' ' + v.number;
+    location.href = 'mailto:' + encodeURIComponent(cu.email) + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(txt);
+  };
+  ACT.remindCopy = function () {
+    var el = document.getElementById('remFr'), el2 = document.getElementById('remAr');
+    var txt = (el ? el.value : '') + '\n\n' + (el2 ? el2.value : '');
+    try { navigator.clipboard.writeText(txt); toast(t('inv.copied')); } catch (e) { toast(t('inv.copied')); }
+  };
+  ACT.statement = function (b) {
+    var cid = b.getAttribute('data-id');
+    var cu = customer(cid) || {};
+    var list = invoices().filter(function (v) { return v.customerId === cid; }).sort(function (a, b2) { return (a.date || '').localeCompare(b2.date || ''); });
+    var due = 0, paid = 0, tot = 0;
+    var rows = list.map(function (v) {
+      var tv = invTotals(v); due += tv.due; paid += tv.paid; tot += tv.x.totalInclTax;
+      var n = daysLate(v);
+      return '<div class="item" style="padding:9px 0"><div class="grow"><div class="t">' + esc(v.number) + '</div>' +
+        '<div class="s">' + dLabel(v.date) + (v.dueDate ? ' · ' + esc(t('inv.dueDate')) + ' ' + dLabel(v.dueDate) : '') + (n ? ' · ' + esc(t('inv.late') + ' ' + n + ' ' + (n === 1 ? t('inv.day') : t('inv.days'))) : '') + '</div></div>' +
+        '<div style="text-align:end"><div class="amt">' + money(tv.due) + '</div><div class="s muted">' + money(tv.x.totalInclTax) + '</div></div></div>';
+    }).join('');
+    sheet('<div class="row between" style="margin-bottom:10px"><h3 style="margin:0">' + esc(t('inv.statement')) + ' · ' + esc(cu.company || cu.name || '') + '</h3>' +
+      '<button class="iconbtn ghost" data-act="closeSheet">' + ic('x', 20) + '</button></div>' +
+      (list.length ? rows +
+        '<div class="row between" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><b>' + esc(t('inv.totalDue')) + '</b><b class="num">' + money(due) + '</b></div>' +
+        '<div class="tiny muted" style="margin-top:4px">' + esc(t('inv.billed')) + ' ' + money(tot) + ' · ' + esc(t('inv.cashed')) + ' ' + money(paid) + '</div>'
+        : '<div class="empty">' + esc(t('inv.statementEmpty')) + '</div>'));
+  };
+
   function invBadge(inv) {
     var st = invStatus(inv);
     var cls = { draft: '', sent: 'blue', partial: 'amber', paid: 'green' }[st] || '';
-    return '<span class="badge ' + cls + '">' + esc(t('inv.' + st)) + '</span>';
+    return '<span class="badge ' + cls + '">' + esc(t('inv.' + st)) + '</span>' + lateBadge(inv);
   }
   function makeInvoiceFromQuote(q, lineIds) {
     var copy = JSON.parse(JSON.stringify(q));
@@ -1807,7 +1901,7 @@
     var v = invoice(id); if (!v) return go('#/quotes');
     setTabs('quotes');
     var tv = invTotals(v), c = customer(v.customerId);
-    setTop({ title: v.number, sub: c ? (c.company || c.name) : '', back: true, right: '<button class="iconbtn" data-act="pdf" data-id="' + v.id + '">' + ic('print', 19) + '</button>' });
+    setTop({ title: v.number, sub: c ? (c.company || c.name) : '', back: true, right: '<button class="iconbtn" data-act="remind" data-id="' + v.id + '">' + ic('bell', 19) + '</button><button class="iconbtn" data-act="pdf" data-id="' + v.id + '">' + ic('print', 19) + '</button>' });
     var h = '<div class="card tight"><div class="row between"><b class="small">' + esc(t('inv.title')) + '</b>' + invBadge(v) + '</div>' +
       '<div class="grid2" style="margin-top:9px">' +
         '<label class="field" style="margin:0"><span>' + esc(t('quotes.date')) + '</span><input class="inp" type="date" data-inv="date" value="' + esc(v.date) + '"></label>' +
