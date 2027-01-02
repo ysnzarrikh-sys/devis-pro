@@ -223,6 +223,8 @@
     var v = r2(n);
     var loc = lang === 'en' ? 'en-US' : 'fr-FR';
     var s = new Intl.NumberFormat(loc, { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(v);
+    /* en arabe la police rend l'espace fine insécable presque invisible : espace normal */
+    if (lang === 'ar') s = s.replace(/[\u202F\u00A0]/g, ' ');
     return s + ' ' + (currency === 'MAD' || !currency ? 'DH' : currency);
   }
 
